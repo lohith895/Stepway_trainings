@@ -10,6 +10,7 @@ import com.example.backend.repository.StudentProfileRepository;
 import com.example.backend.repository.UserRepository;
 import com.example.backend.repository.VerificationApplicationRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,6 +30,10 @@ public class DatabaseInitializer {
     private final StudentProfileRepository profileRepository;
     private final DemoPortalRepository portalRepository;
     private final VerificationApplicationRepository verificationApplicationRepository;
+    @Value("${app.seed-data.enabled:true}")
+    private boolean seedDataEnabled;
+    @Value("${app.seed-demo-users:true}")
+    private boolean seedDemoUsers;
     private static final BCryptPasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
 
     public DatabaseInitializer(
@@ -45,9 +50,17 @@ public class DatabaseInitializer {
     @Bean
     public CommandLineRunner initDatabase() {
         return args -> {
+            if (!seedDataEnabled) {
+                log.info("Database seeding is disabled.");
+                return;
+            }
             seedStudentProfile();
             seedDemoPortals();
-            seedUsers();
+            if (seedDemoUsers) {
+                seedUsers();
+            } else {
+                log.info("Demo user seeding is disabled.");
+            }
             seedVerificationApplications();
         };
     }
