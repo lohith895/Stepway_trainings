@@ -1,0 +1,52 @@
+:root {
+  --primary: #2e7d32;
+  --primary-hover: #236827;
+  --primary-light: #e8f5e9;
+  --brand-green: #2e7d32;
+  --brand-arrow: #689f38;
+  --brand-maroon: #991b1b;
+  --brand-dark: #0d2814;
+  --text-main: #111827;
+  --text-muted: #6b7280;
+  --bg-main: #fcfbf8;
+  --bg-card: #ffffff;
+  --border-color: #e5e7eb;
+  --success: #16a34a;
+  --error: #dc2626;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --shadow-glossy: 0 20px 40px -10px rgba(46, 125, 50, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--text-main);
+  background-color: var(--bg-main);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--bg-main);
+}
+
+#root {
+  width: 100%;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}

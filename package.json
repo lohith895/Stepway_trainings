@@ -1,0 +1,12 @@
+{
+  "name": "stepway-trainings",
+  "version": "1.0.0",
+  "description": "Stepway Trainings Full-Stack Platform (React + Spring Boot + MongoDB + Mail)",
+  "scripts": {
+    "start": "./start.sh",
+    "dev": "./start.sh",
+    "backend": "cd backend && ./mvnw spring-boot:run",
+    "frontend": "cd frontend && npm run dev"
+  }
+}
+

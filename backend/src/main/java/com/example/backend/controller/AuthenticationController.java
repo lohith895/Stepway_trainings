@@ -1,0 +1,626 @@
+package com.example.backend.controller;
+
+import com.example.backend.dto.ForgotPasswordRequest;
+import com.example.backend.dto.LoginRequest;
+import com.example.backend.dto.LoginResponse;
+import com.example.backend.dto.RegistrationRequest;
+import com.example.backend.dto.ResetPasswordRequest;
+import com.example.backend.model.StudentProfile;
+import com.example.backend.model.User;
+import com.example.backend.repository.StudentProfileRepository;
+import com.example.backend.repository.UserRepository;
+import com.example.backend.service.EmailService;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+@RestController
+@RequestMapping("/api/auth")
+@Slf4j
+public class AuthenticationController {
+
+    private final UserRepository userRepository;
+    private final StudentProfileRepository profileRepository;
+    private final EmailService emailService;
+    private static final BCryptPasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
+
+    // In-memory token store for demonstration password reset codes
+    private final Map<String, String> resetTokens = new ConcurrentHashMap<>();
+
+    public AuthenticationController(UserRepository userRepository,
+                          StudentProfileRepository profileRepository,
+                          EmailService emailService) {
+        this.userRepository = userRepository;
+        this.profileRepository = profileRepository;
+        this.emailService = emailService;
+    }
+
+    @GetMapping("/client-ip")
+    public ResponseEntity<Map<String, Object>> getClientIp(HttpServletRequest httpRequest) {
+        String ip = extractClientIp(httpRequest);
+        boolean isLoopback = isLoopbackOrEmpty(ip);
+        return ResponseEntity.ok(Map.of(
+                "ip", ip,
+                "isLoopback", isLoopback
+        ));
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        log.info("Login attempt for email: {}", request.getEmail());
+
+        if (request.getEmail() == null || request.getPassword() == null) {
+            return ResponseEntity.badRequest().body(LoginResponse.builder()
+                    .success(false)
+                    .message("Email and password are required")
+                    .build());
+        }
+
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(request.getEmail().trim());
+
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
+                    .success(false)
+                    .message("Invalid email or password")
+                    .build());
+        }
+
+        User user = userOpt.get();
+
+        boolean passwordMatches = request.getPassword().equals(user.getPassword()) ||
+                (user.getPassword() != null && user.getPassword().startsWith("$2") && PASSWORD_ENCODER.matches(request.getPassword(), user.getPassword()));
+
+        if (!passwordMatches) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
+                    .success(false)
+                    .message("Invalid email or password")
+                    .build());
+        }
+
+        // Re-detect IP on login and update student's IP + history if network changed
+        String loginIp = extractClientIp(httpRequest);
+        loginIp = cleanIp(loginIp);
+        if (isLoopbackOrEmpty(loginIp) && request.getIpAddress() != null && !request.getIpAddress().isBlank()) {
+            loginIp = cleanIp(request.getIpAddress().trim());
+        }
+
+        Optional<StudentProfile> profOpt = profileRepository.findByEmailIgnoreCase(user.getEmail());
+
+        if (!isLoopbackOrEmpty(loginIp)) {
+            boolean changed = !loginIp.equalsIgnoreCase(user.getIpAddress());
+            if (changed || user.getIpAddress() == null) {
+                user.recordIpChange(loginIp, "LOGIN");
+                userRepository.save(user);
+                if (profOpt.isPresent()) {
+                    StudentProfile prof = profOpt.get();
+                    prof.recordIpChange(loginIp, "LOGIN");
+                    profileRepository.save(prof);
+                }
+                log.info("Updated IP on login for user {}: {}", user.getEmail(), loginIp);
+            }
+        }
+
+        // Check if user is approved and has portal access switched ON (Admins always have access)
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
+        boolean hasAccess = isAdmin || (user.isApproved() && Boolean.TRUE.equals(user.getPortalAccessEnabled()));
+        boolean isDisabled = !isAdmin && ("ACCESS_DISABLED".equalsIgnoreCase(user.getStatus())
+                || (user.isApproved() && !Boolean.TRUE.equals(user.getPortalAccessEnabled())));
+
+        // If not approved and not explicitly stopped, keep under review blocked
+        if (!hasAccess && !isDisabled) {
+            log.warn("Blocked login attempt for under-review email: {}", user.getEmail());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(LoginResponse.builder()
+                    .success(false)
+                    .status("PENDING_APPROVAL")
+                    .name(user.getName())
+                    .email(user.getEmail())
+                    .courseType(user.getCourseType())
+                    .ipAddress(user.getIpAddress())
+                    .message("Your details are under review. Please contact admin for approval.")
+                    .build());
+        }
+
+        String token = "stepway_" + UUID.randomUUID().toString().replace("-", "");
+
+        String courseType = user.getCourseType();
+        List<String> accessiblePortals = user.getAccessiblePortals();
+        String trainingId = null;
+
+        if (profOpt.isPresent()) {
+            StudentProfile prof = profOpt.get();
+            trainingId = prof.getTrainingId();
+            if (courseType == null || courseType.isBlank()) {
+                courseType = prof.getCourseType();
+            }
+            if (accessiblePortals == null || accessiblePortals.isEmpty()) {
+                accessiblePortals = prof.getAccessiblePortals();
+            }
+        }
+
+        if (isAdmin && (courseType == null || courseType.isBlank())) {
+            courseType = "All three courses";
+        }
+        if (accessiblePortals == null || accessiblePortals.isEmpty()) {
+            accessiblePortals = StudentProfile.computeAccessiblePortals(courseType);
+        }
+
+        String effectiveStatus = isDisabled ? "ACCESS_DISABLED" : "APPROVED";
+
+        return ResponseEntity.ok(LoginResponse.builder()
+                .success(true)
+                .message(isDisabled
+                        ? "Your Portal Access has been Stopped. Contact admin for further updates"
+                        : "Login successful! Welcome back, " + user.getName())
+                .token(token)
+                .name(user.getName())
+                .email(user.getEmail())
+                .role(user.getRole())
+                .status(effectiveStatus)
+                .trainingId(trainingId)
+                .courseType(courseType)
+                .accessiblePortals(accessiblePortals)
+                .ipAddress(user.getIpAddress())
+                .build());
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<LoginResponse> register(@RequestBody RegistrationRequest request, HttpServletRequest httpRequest) {
+        log.info("Registration attempt for email: {}", request.getEmail());
+
+        // Detect IP on server from the incoming request (X-Forwarded-For / X-Real-IP / RemoteAddr)
+        String serverDetectedIp = extractClientIp(httpRequest);
+        serverDetectedIp = cleanIp(serverDetectedIp);
+
+        // Fallback only if local dev loopback (127.0.0.1) and client provided a valid non-empty IP
+        String finalIp = serverDetectedIp;
+        if (isLoopbackOrEmpty(finalIp) && !isEmpty(request.getIpAddress())) {
+            finalIp = cleanIp(request.getIpAddress().trim());
+        }
+
+        // Validate mandatory fields
+        if (isEmpty(request.getName()) ||
+            isEmpty(request.getEmail()) ||
+            isEmpty(request.getPhone()) ||
+            isEmpty(request.getAddress()) ||
+            isEmpty(request.getPincode()) ||
+            isEmpty(request.getCity()) ||
+            isEmpty(request.getState()) ||
+            isEmpty(finalIp) ||
+            isEmpty(request.getPassword()) ||
+            isEmpty(request.getConfirmPassword())) {
+            return ResponseEntity.badRequest().body(LoginResponse.builder()
+                    .success(false)
+                    .message("All fields are mandatory: Full Name, Email, Phone number, Address, Pincode, City, State, IP address, Password, Confirm password.")
+                    .build());
+        }
+
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            return ResponseEntity.badRequest().body(LoginResponse.builder()
+                    .success(false)
+                    .message("Password and Confirm Password do not match.")
+                    .build());
+        }
+
+        if (request.getPassword().length() < 6) {
+            return ResponseEntity.badRequest().body(LoginResponse.builder()
+                    .success(false)
+                    .message("Password must be at least 6 characters.")
+                    .build());
+        }
+
+        String email = request.getEmail().trim().toLowerCase();
+
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(LoginResponse.builder()
+                    .success(false)
+                    .message("An account with this email address already exists. Please sign in or use a different email.")
+                    .build());
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        // Student does not pick Type of Course Required during registration; Admin assigns it on approval
+        String courseType = "";
+        List<String> accessiblePortals = List.of();
+
+        // 1. Create User with PENDING_APPROVAL status
+        User newUser = User.builder()
+                .name(request.getName().trim())
+                .email(email)
+                .password(PASSWORD_ENCODER.encode(request.getPassword()))
+                .role("STUDENT")
+                .phone(request.getPhone().trim())
+                .address(request.getAddress().trim())
+                .pincode(request.getPincode().trim())
+                .city(request.getCity().trim())
+                .state(request.getState().trim())
+                .ipAddress(finalIp)
+                .courseType(courseType)
+                .accessiblePortals(accessiblePortals)
+                .status("PENDING_APPROVAL")
+                .isApproved(false)
+                .paymentVerified(false)
+                .amountPaid(0.0)
+                .portalAccessEnabled(false)
+                .createdAt(now)
+                .build();
+        newUser.setPendingApprovalPassword(request.getPassword());
+        newUser.recordIpChange(finalIp, "REGISTRATION");
+
+        userRepository.save(newUser);
+
+        // 2. Create Student Profile with Under Review status
+        String initials = extractStudentInitials(request.getName().trim());
+        long profileCount = profileRepository.count();
+        String trainingId = String.format("ST-2026-%03d", (int) (profileCount + 15));
+
+        StudentProfile newProfile = StudentProfile.builder()
+                .name(request.getName().trim())
+                .email(email)
+                .trainingId(trainingId)
+                .course("Professional Accountant Training Course")
+                .courseType(courseType)
+                .accessiblePortals(accessiblePortals)
+                .batch("2026")
+                .status("Under Review")
+                .paymentVerified(false)
+                .amountPaid(0.0)
+                .portalAccessEnabled(false)
+                .ipAddress(finalIp)
+                .phone(request.getPhone().trim())
+                .address(request.getAddress().trim())
+                .pincode(request.getPincode().trim())
+                .city(request.getCity().trim())
+                .state(request.getState().trim())
+                .avatarInitials(initials)
+                .updatedAt(now)
+                .build();
+        newProfile.recordIpChange(finalIp, "REGISTRATION");
+
+        profileRepository.save(newProfile);
+
+        log.info("Student registered successfully with PENDING_APPROVAL: {} (Course Type: {})", email, courseType);
+
+        // Send registration pending-approval email asking candidate to wait for approval
+        emailService.sendRegistrationPendingEmail(newUser.getName(), email, trainingId);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoginResponse.builder()
+                .success(true)
+                .status("PENDING_APPROVAL")
+                .message("Your details are under review. Please contact admin for approval.")
+                .name(newUser.getName())
+                .email(newUser.getEmail())
+                .trainingId(trainingId)
+                .courseType(courseType)
+                .accessiblePortals(accessiblePortals)
+                .build());
+    }
+
+    @GetMapping("/status")
+    public ResponseEntity<Map<String, Object>> checkApprovalStatus(@RequestParam String email) {
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "User not found"));
+        }
+
+        User user = userOpt.get();
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
+        boolean isApproved = isAdmin
+                || (user.isApproved() && Boolean.TRUE.equals(user.getPortalAccessEnabled()));
+        String courseType = user.getCourseType() != null
+                ? user.getCourseType()
+                : (isAdmin ? "All three courses" : "");
+        List<String> accessiblePortals = user.getAccessiblePortals() != null
+                ? user.getAccessiblePortals()
+                : StudentProfile.computeAccessiblePortals(courseType);
+
+        return ResponseEntity.ok(Map.of(
+                "email", user.getEmail(),
+                "name", user.getName(),
+                "status", isApproved ? "APPROVED" : (user.getStatus() != null ? user.getStatus() : "PENDING_APPROVAL"),
+                "isApproved", isApproved,
+                "portalAccessEnabled", isApproved,
+                "paymentVerified", Boolean.TRUE.equals(user.getPaymentVerified()),
+                "amountPaid", user.getAmountPaid() != null ? user.getAmountPaid() : 0.0,
+                "courseType", courseType,
+                "accessiblePortals", accessiblePortals
+        ));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        String email = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
+
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            String resetToken = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+            resetTokens.put(email, resetToken);
+
+            String subject = "Stepway Trainings - Password Reset Code";
+            String body = "Hello " + user.getName() + ",\n\n"
+                    + "We received a request to reset your Stepway Trainings account password.\n"
+                    + "Your 6-digit security reset code is: " + resetToken + "\n\n"
+                    + "If you did not request this, please ignore this email.\n\n"
+                    + "Best regards,\nStepway Trainings Team";
+
+            emailService.sendSimpleEmail(user.getEmail(), subject, body);
+
+            return ResponseEntity.ok(Map.of(
+                    "message", "Password reset instructions and security code have been sent to " + email,
+                    "resetCode", resetToken
+            ));
+        } else {
+            return ResponseEntity.ok(Map.of(
+                    "message", "If an account exists for " + email + ", password reset instructions have been sent."
+            ));
+        }
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@RequestBody ResetPasswordRequest request) {
+        String email = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
+        String code = request.getResetCode() != null ? request.getResetCode().trim().toUpperCase() : "";
+        String newPassword = request.getNewPassword();
+
+        if (email.isEmpty() || code.isEmpty() || newPassword == null || newPassword.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", "Invalid reset parameters or password must be at least 6 characters"
+            ));
+        }
+
+        String storedCode = resetTokens.get(email);
+        if (storedCode == null || !storedCode.equals(code)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "message", "Invalid or expired reset code"
+            ));
+        }
+
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                    "message", "User not found"
+            ));
+        }
+
+        User user = userOpt.get();
+        user.setPassword(PASSWORD_ENCODER.encode(newPassword));
+        userRepository.save(user);
+
+        resetTokens.remove(email);
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Password has been successfully updated. You can now login with your new password."
+        ));
+    }
+
+    @PostMapping("/sync-ip")
+    public ResponseEntity<Map<String, Object>> syncClientIp(@RequestBody(required = false) Map<String, String> body, HttpServletRequest httpRequest) {
+        String email = body != null ? body.get("email") : null;
+        if (email == null || email.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Email is required"));
+        }
+
+        String clientIp = extractClientIp(httpRequest);
+        clientIp = cleanIp(clientIp);
+        String clientReported = body != null ? body.get("ipAddress") : null;
+        if (isLoopbackOrEmpty(clientIp) && clientReported != null && !clientReported.trim().isEmpty()) {
+            clientIp = cleanIp(clientReported.trim());
+        }
+
+        if (isEmpty(clientIp)) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Unable to detect client IP"));
+        }
+
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+        }
+
+        User user = userOpt.get();
+        boolean changed = !clientIp.equalsIgnoreCase(user.getIpAddress());
+        if (changed || user.getIpAddress() == null) {
+            String source = (body != null && body.containsKey("source") && !isEmpty(body.get("source")))
+                    ? body.get("source") : "NETWORK_CHANGE";
+            user.recordIpChange(clientIp, source);
+            userRepository.save(user);
+
+            Optional<StudentProfile> profileOpt = profileRepository.findByEmailIgnoreCase(email.trim());
+            if (profileOpt.isPresent()) {
+                StudentProfile profile = profileOpt.get();
+                profile.recordIpChange(clientIp, source);
+                profileRepository.save(profile);
+            }
+            log.info("Client IP dynamically updated for {} to {} (source: {})", email, clientIp, source);
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "email", user.getEmail(),
+                "currentIp", user.getIpAddress(),
+                "changed", changed,
+                "historyCount", user.getIpHistory() != null ? user.getIpHistory().size() : 0
+        ));
+    }
+
+    @GetMapping("/verify-portal-access")
+    public ResponseEntity<Map<String, Object>> verifyPortalAccess(
+            @RequestParam String email,
+            @RequestParam(required = false, defaultValue = "gst") String portal,
+            @RequestParam(required = false) String clientIp,
+            HttpServletRequest httpRequest) {
+
+        if (isEmpty(email)) {
+            return ResponseEntity.badRequest().body(Map.of("valid", false, "message", "Student email is required"));
+        }
+
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "valid", false,
+                    "reason", "STUDENT_NOT_FOUND",
+                    "message", "Student account not found."
+            ));
+        }
+
+        User user = userOpt.get();
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
+
+        // 1. Check if portal access is stopped by admin
+        boolean isDisabled = !isAdmin && ("ACCESS_DISABLED".equalsIgnoreCase(user.getStatus())
+                || (user.isApproved() && !Boolean.TRUE.equals(user.getPortalAccessEnabled())));
+
+        if (isDisabled) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "valid", false,
+                    "reason", "PORTAL_ACCESS_STOPPED",
+                    "message", "Your Portal Access has been Stopped. Contact admin for further updates"
+            ));
+        }
+
+        // 2. Check if approved
+        if (!isAdmin && !user.isApproved()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "valid", false,
+                    "reason", "PENDING_APPROVAL",
+                    "message", "Account approval is pending. Contact admin."
+            ));
+        }
+
+        // 3. Check accessible portal enrollment
+        String portalKey = portal.trim().toLowerCase();
+        List<String> accessible = user.getAccessiblePortals();
+        if (accessible == null || accessible.isEmpty()) {
+            accessible = StudentProfile.computeAccessiblePortals(user.getCourseType());
+        }
+        boolean hasPortal = isAdmin || accessible.stream().anyMatch(p -> p.equalsIgnoreCase(portalKey) || p.contains(portalKey));
+        if (!hasPortal) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "valid", false,
+                    "reason", "PORTAL_NOT_ENROLLED",
+                    "message", "You are not enrolled for this portal under your current course type."
+            ));
+        }
+
+        // 4. Resolve client IP from incoming request or param
+        String incomingIp = clientIp;
+        if (isEmpty(incomingIp)) {
+            incomingIp = extractClientIp(httpRequest);
+        }
+        incomingIp = cleanIp(incomingIp);
+
+        // If client IP arrived and differs from user's current IP, auto-sync so student continues seamlessly
+        if (!isLoopbackOrEmpty(incomingIp) && !incomingIp.equalsIgnoreCase(user.getIpAddress())) {
+            user.recordIpChange(incomingIp, "PORTAL_REQUEST_SYNC");
+            userRepository.save(user);
+
+            Optional<StudentProfile> profOpt = profileRepository.findByEmailIgnoreCase(email.trim());
+            if (profOpt.isPresent()) {
+                StudentProfile prof = profOpt.get();
+                prof.recordIpChange(incomingIp, "PORTAL_REQUEST_SYNC");
+                profileRepository.save(prof);
+            }
+            log.info("Single source of truth: Student IP synced during portal access verification for {}: {}", email, incomingIp);
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "valid", true,
+                "email", user.getEmail(),
+                "name", user.getName(),
+                "portal", portalKey,
+                "currentIp", user.getIpAddress() != null ? user.getIpAddress() : incomingIp,
+                "portalAccessEnabled", true,
+                "courseType", user.getCourseType() != null ? user.getCourseType() : "All three courses"
+        ));
+    }
+
+    @GetMapping("/ip-history")
+    public ResponseEntity<Map<String, Object>> getStudentIpHistory(@RequestParam String email) {
+        if (isEmpty(email)) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Email is required"));
+        }
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+        }
+        User user = userOpt.get();
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "email", user.getEmail(),
+                "currentIp", user.getIpAddress() != null ? user.getIpAddress() : "",
+                "history", user.getIpHistory() != null ? user.getIpHistory() : List.of()
+        ));
+    }
+
+    public static String extractClientIp(HttpServletRequest request) {
+        if (request == null) return "127.0.0.1";
+        String[] headerCandidates = {
+                "X-Forwarded-For",
+                "CF-Connecting-IP",
+                "X-Real-IP",
+                "Proxy-Client-IP",
+                "WL-Proxy-Client-IP",
+                "HTTP_X_FORWARDED_FOR",
+                "HTTP_X_FORWARDED",
+                "HTTP_X_CLUSTER_CLIENT_IP",
+                "HTTP_CLIENT_IP",
+                "HTTP_FORWARDED_FOR",
+                "HTTP_FORWARDED"
+        };
+        for (String header : headerCandidates) {
+            String ipList = request.getHeader(header);
+            if (ipList != null && !ipList.isBlank() && !"unknown".equalsIgnoreCase(ipList.trim())) {
+                String firstIp = ipList.split(",")[0].trim();
+                firstIp = cleanIp(firstIp);
+                if (!firstIp.isBlank() && !"unknown".equalsIgnoreCase(firstIp)) {
+                    return firstIp;
+                }
+            }
+        }
+        String remoteAddr = request.getRemoteAddr();
+        return cleanIp(remoteAddr);
+    }
+
+    public static String cleanIp(String ip) {
+        if (ip == null || ip.isBlank()) {
+            return "127.0.0.1";
+        }
+        String cleaned = ip.trim();
+        if (cleaned.startsWith("[") && cleaned.endsWith("]")) {
+            cleaned = cleaned.substring(1, cleaned.length() - 1);
+        }
+        if (cleaned.startsWith("::ffff:")) {
+            cleaned = cleaned.substring(7);
+        }
+        if (cleaned.equals("0:0:0:0:0:0:0:1") || cleaned.equals("::1")) {
+            return "127.0.0.1";
+        }
+        return cleaned;
+    }
+
+    public static boolean isLoopbackOrEmpty(String ip) {
+        return ip == null || ip.isBlank() || "127.0.0.1".equals(ip) || "localhost".equalsIgnoreCase(ip);
+    }
+
+    private boolean isEmpty(String s) {
+        return s == null || s.trim().isEmpty();
+    }
+
+    private String extractStudentInitials(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return "ST";
+        }
+        String[] parts = name.trim().split("\\s+");
+        if (parts.length == 1) {
+            return parts[0].substring(0, Math.min(2, parts[0].length())).toUpperCase();
+        }
+        return ("" + parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+    }
+}

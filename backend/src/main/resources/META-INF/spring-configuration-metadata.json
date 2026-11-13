@@ -1,0 +1,25 @@
+{
+  "properties": [
+    {
+      "name": "app.mail.from",
+      "type": "java.lang.String",
+      "description": "Sender email address used for outbound emails."
+    },
+    {
+      "name": "app.mail.from-name",
+      "type": "java.lang.String",
+      "description": "Display name used for outbound emails."
+    },
+    {
+      "name": "app.frontend.url",
+      "type": "java.lang.String",
+      "description": "Base URL of the Stepway Trainings frontend."
+    },
+    {
+      "name": "app.gst-portal.api-base",
+      "type": "java.lang.String",
+      "description": "Base API URL of the GST demo portal backend."
+    }
+  ]
+}
+

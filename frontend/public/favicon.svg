@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="favGreen" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#43a047" />
+      <stop offset="100%" stop-color="#7cb342" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Maroon Ring -->
+  <circle cx="50" cy="50" r="47" stroke="#8b1e1e" stroke-width="5" fill="#fdfcf8" />
+  <!-- Inner Maroon Ring -->
+  <circle cx="50" cy="50" r="41" stroke="#a92424" stroke-width="2" fill="none" />
+
+  <!-- Stairs -->
+  <path
+    d="M 44 76 L 56 76 L 56 64 L 68 64 L 68 52 L 80 52 L 80 40 L 89 40 L 89 76 Z"
+    fill="#1c1917"
+  />
+
+  <!-- Climber Head -->
+  <circle cx="52" cy="23" r="6.5" fill="#1c1917" />
+
+  <!-- Climber Torso -->
+  <line x1="52" y1="29.5" x2="50" y2="47" stroke="#1c1917" stroke-width="4.2" stroke-linecap="round" />
+
+  <!-- Climber Arms -->
+  <path d="M 51 34 L 61 28 L 68 30" stroke="#1c1917" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path d="M 51 34 L 39 40 L 33 48" stroke="#1c1917" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+  <!-- Climber Legs -->
+  <path d="M 50 47 L 60 51 L 59 64" stroke="#1c1917" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  <path d="M 50 47 L 40 56 L 45 76" stroke="#1c1917" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+  <!-- Green Swoosh Arrow -->
+  <path
+    d="M 14 62 C 30 46, 56 35, 76 24"
+    stroke="url(#favGreen)"
+    stroke-width="3.8"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <polygon
+    points="74,18 84,23 77,29"
+    fill="#558b2f"
+  />
+</svg>
