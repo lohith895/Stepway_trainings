@@ -4,7 +4,7 @@ import axios from 'axios';
 import StepwayLogo from './StepwayLogo';
 import { API_BASE } from '../config/api';
 
-export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnderReview, externalError = '' }) {
+export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnderReview, onBackToHome, externalError = '' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -102,7 +102,7 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
         {/* Brand Header */}
         <div className="login-brand-header">
           <StepwayLogo height={82} className="login-logo-svg-wrap" />
-          <h1 className="login-main-title">Stepway Trainings Login page</h1>
+          <h1 className="login-main-title">Login Page</h1>
           <div className="title-green-divider" />
         </div>
 
@@ -211,6 +211,18 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
                   <span>Register now</span>
                 </button>
               </div>
+
+              {onBackToHome && (
+                <div className="login-link-row center-link" style={{ marginTop: '8px' }}>
+                  <button
+                    type="button"
+                    className="forgot-password-link"
+                    onClick={onBackToHome}
+                  >
+                    ← Back to Course Home
+                  </button>
+                </div>
+              )}
             </form>
           ) : (
             /* Forgot Password View */

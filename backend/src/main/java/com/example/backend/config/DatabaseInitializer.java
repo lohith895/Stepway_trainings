@@ -50,6 +50,9 @@ public class DatabaseInitializer {
     @Bean
     public CommandLineRunner initDatabase() {
         return args -> {
+            // Always ensure the primary admin account exists
+            seedAdminAccount("stepwaytrainings@gmail.com", "admin@123", true, LocalDateTime.now());
+
             if (!seedDataEnabled) {
                 log.info("Database seeding is disabled.");
                 return;
@@ -180,24 +183,36 @@ public class DatabaseInitializer {
             userRepository.save(u);
         }
 
-        Optional<User> adminOpt = userRepository.findByEmailIgnoreCase("admin@stepway.com");
+        seedAdminAccount("admin@stepway.com", "admin123", false, now);
+        seedAdminAccount("stepwaytrainings@gmail.com", "admin@123", true, now);
+    }
+
+    private void seedAdminAccount(String email, String rawPassword, boolean resetCredentials, LocalDateTime now) {
+        Optional<User> adminOpt = userRepository.findByEmailIgnoreCase(email);
         if (adminOpt.isEmpty()) {
             userRepository.save(User.builder()
                     .name("Admin User")
-                    .email("admin@stepway.com")
-                    .password(PASSWORD_ENCODER.encode("admin123"))
+                    .email(email)
+                    .password(PASSWORD_ENCODER.encode(rawPassword))
                     .role("ADMIN")
                     .courseType("All three courses")
                     .accessiblePortals(List.of("gst", "incometax", "ewaybill"))
                     .status("APPROVED")
                     .isApproved(true)
+                    .portalAccessEnabled(true)
+                    .paymentVerified(true)
                     .createdAt(now)
                     .build());
-            log.info("Successfully seeded admin@stepway.com into MongoDB.");
+            log.info("Successfully seeded {} into MongoDB.", email);
         } else {
             User admin = adminOpt.get();
+            admin.setRole("ADMIN");
             admin.setApproved(true);
+            admin.setPortalAccessEnabled(true);
             admin.setStatus("APPROVED");
+            if (resetCredentials) {
+                admin.setPassword(PASSWORD_ENCODER.encode(rawPassword));
+            }
             userRepository.save(admin);
         }
     }

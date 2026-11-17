@@ -232,7 +232,7 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
         {/* Brand Header */}
         <div className="login-brand-header">
           <StepwayLogo height={76} className="login-logo-svg-wrap" />
-          <h1 className="login-main-title">Stepway Trainings Registration page</h1>
+          <h1 className="login-main-title">Registration Page</h1>
           <div className="title-green-divider" />
         </div>
 

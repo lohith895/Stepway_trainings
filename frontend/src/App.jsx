@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import AnimatedBackground from './components/AnimatedBackground';
+import CoursePage from './pages/CoursePage';
+import PracticePage from './pages/PracticePage';
+import SuccessStoriesPage from './pages/SuccessStoriesPage';
+import ReviewsPage from './pages/ReviewsPage';
+import JobPortalPage from './pages/JobPortalPage';
+import PublicLayout from './components/PublicLayout';
 import LoginPage from './components/LoginPage';
 import RegistrationPage from './components/RegistrationPage';
 import UnderReviewScreen from './components/UnderReviewScreen';
@@ -12,11 +19,12 @@ import AdminApprovalsScreen from './components/AdminApprovalsScreen';
 import AdminVerificationsScreen from './components/AdminVerificationsScreen';
 import AccessStoppedScreen from './components/AccessStoppedScreen';
 import { API_BASE } from './config/api';
+import { ACTION_LINKS } from './config/siteConfig';
 import './App.css';
 
 function App() {
+  const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(null);
-  const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'register' | 'under-review'
   const [activeScreen, setActiveScreen] = useState('welcome');
   const [pendingDetails, setPendingDetails] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -39,9 +47,9 @@ function App() {
     setProfile(null);
     setPendingDetails(null);
     setActiveScreen('welcome');
-    setAuthScreen('login');
     setSessionNotice(noticeText || 'Your Portal Access has been Stopped. Contact admin for further updates');
-  }, []);
+    navigate('/login');
+  }, [navigate]);
 
   // Continuously verify live DB access so if Admin flips Portal Access OFF, active student sessions transition to access-stopped
   useEffect(() => {
@@ -153,11 +161,11 @@ function App() {
 
   const handleLogout = () => {
     setCurrentUser(null);
-    setAuthScreen('login');
     setActiveScreen('welcome');
     setProfile(null);
     setPendingDetails(null);
     setSessionNotice('');
+    navigate('/login');
   };
 
   const handleProfileUpdated = (updatedProfile) => {
@@ -166,12 +174,12 @@ function App() {
 
   const handleRegistrationSubmitted = (details) => {
     setPendingDetails(details);
-    setAuthScreen('under-review');
+    navigate('/under-review');
   };
 
   const handleUnderReviewDetected = (details) => {
     setPendingDetails(details);
-    setAuthScreen('under-review');
+    navigate('/under-review');
   };
 
   return (
@@ -181,30 +189,64 @@ function App() {
 
       {/* Main Screen Router */}
       {!currentUser ? (
-        <>
-          {authScreen === 'login' && (
-            <LoginPage
-              onLoginSuccess={handleLoginSuccess}
-              onNavigateToRegister={() => setAuthScreen('register')}
-              onUnderReview={handleUnderReviewDetected}
-              externalError={sessionNotice}
-            />
-          )}
-
-          {authScreen === 'register' && (
-            <RegistrationPage
-              onNavigateToLogin={() => setAuthScreen('login')}
-              onRegistrationSubmitted={handleRegistrationSubmitted}
-            />
-          )}
-
-          {authScreen === 'under-review' && (
-            <UnderReviewScreen
-              registrationDetails={pendingDetails}
-              onNavigateToLogin={() => setAuthScreen('login')}
-            />
-          )}
-        </>
+        <Routes>
+          <Route path="/" element={<CoursePage />} />
+          <Route path="/real-time-practice" element={<PracticePage />} />
+          <Route path="/success-stories" element={<SuccessStoriesPage />} />
+          <Route path="/reviews-ratings" element={<ReviewsPage />} />
+          <Route path="/job-portal" element={<JobPortalPage />} />
+          <Route
+            path="/login"
+            element={
+              ACTION_LINKS.loginMode === 'coming-soon' ? (
+                <PublicLayout
+                  title="Login — Stepway Trainings"
+                  description="Student and Admin Login destination for Stepway Trainings."
+                >
+                  <section className="sw-section sw-section-cream">
+                    <div className="sw-container">
+                      <div className="sw-empty-placeholder-card">
+                        <h1 className="sw-placeholder-heading">Login Coming Soon</h1>
+                        <p className="sw-placeholder-text">
+                          The Login URL has not been configured yet. Configure{' '}
+                          <code>ACTION_LINKS.loginMode</code> or <code>ACTION_LINKS.loginUrl</code>{' '}
+                          in <code>frontend/src/config/siteConfig.js</code>.
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+                </PublicLayout>
+              ) : (
+                <LoginPage
+                  onLoginSuccess={handleLoginSuccess}
+                  onNavigateToRegister={() => navigate('/register')}
+                  onUnderReview={handleUnderReviewDetected}
+                  onBackToHome={() => navigate('/')}
+                  externalError={sessionNotice}
+                />
+              )
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <RegistrationPage
+                onNavigateToLogin={() => navigate('/login')}
+                onRegistrationSubmitted={handleRegistrationSubmitted}
+              />
+            }
+          />
+          <Route
+            path="/under-review"
+            element={
+              <UnderReviewScreen
+                registrationDetails={pendingDetails}
+                onNavigateToLogin={() => navigate('/login')}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       ) : (
         <div className="portal-app-wrapper">
           {activeScreen === 'welcome' && (
