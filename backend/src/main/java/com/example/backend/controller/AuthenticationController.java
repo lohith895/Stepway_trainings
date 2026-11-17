@@ -343,6 +343,9 @@ public class AuthenticationController {
             User user = userOpt.get();
             String resetToken = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
             resetTokens.put(email, resetToken);
+            user.setPasswordResetCode(resetToken);
+            user.setPasswordResetExpiresAt(LocalDateTime.now().plusMinutes(15));
+            userRepository.save(user);
 
             String subject = "Stepway Trainings - Password Reset Code";
             String body = "Hello " + user.getName() + ",\n\n"
@@ -382,13 +385,6 @@ public class AuthenticationController {
             ));
         }
 
-        String storedCode = resetTokens.get(email);
-        if (storedCode == null || !storedCode.equals(code)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
-                    "message", "Invalid or expired reset code"
-            ));
-        }
-
         Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
         if (userOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
@@ -397,7 +393,22 @@ public class AuthenticationController {
         }
 
         User user = userOpt.get();
+        String dbCode = user.getPasswordResetCode();
+        LocalDateTime dbExpiry = user.getPasswordResetExpiresAt();
+        boolean dbMatches = dbCode != null && dbCode.equals(code)
+                && (dbExpiry == null || dbExpiry.isAfter(LocalDateTime.now()));
+        String memCode = resetTokens.get(email);
+        boolean memMatches = memCode != null && memCode.equals(code);
+
+        if (!dbMatches && !memMatches) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "message", "Invalid or expired reset code"
+            ));
+        }
+
         user.setPassword(PASSWORD_ENCODER.encode(newPassword));
+        user.setPasswordResetCode(null);
+        user.setPasswordResetExpiresAt(null);
         userRepository.save(user);
 
         resetTokens.remove(email);
@@ -566,8 +577,10 @@ public class AuthenticationController {
     }
 
     public static String extractClientIp(HttpServletRequest request) {
-        if (request == null) return "127.0.0.1";
-        String[] headerCandidates = {
+        if (request == null) {
+            return "127.0.0.1";
+        }
+        List<String> headerCandidates = List.of(
                 "X-Forwarded-For",
                 "CF-Connecting-IP",
                 "X-Real-IP",
@@ -579,7 +592,7 @@ public class AuthenticationController {
                 "HTTP_CLIENT_IP",
                 "HTTP_FORWARDED_FOR",
                 "HTTP_FORWARDED"
-        };
+        );
         for (String header : headerCandidates) {
             String ipList = request.getHeader(header);
             if (ipList != null && !ipList.isBlank() && !"unknown".equalsIgnoreCase(ipList.trim())) {

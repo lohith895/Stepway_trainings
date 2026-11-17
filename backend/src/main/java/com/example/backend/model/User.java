@@ -31,6 +31,8 @@ public class User {
     private Double amountPaid = 0.0;
     private Boolean portalAccessEnabled = false;
     private String pendingApprovalPassword;
+    private String passwordResetCode;
+    private LocalDateTime passwordResetExpiresAt;
     private LocalDateTime createdAt;
 
     public User() {
@@ -201,6 +203,14 @@ public class User {
     public String getPendingApprovalPassword() { return pendingApprovalPassword; }
     public void setPendingApprovalPassword(String pendingApprovalPassword) {
         this.pendingApprovalPassword = pendingApprovalPassword;
+    }
+
+    public String getPasswordResetCode() { return passwordResetCode; }
+    public void setPasswordResetCode(String passwordResetCode) { this.passwordResetCode = passwordResetCode; }
+
+    public LocalDateTime getPasswordResetExpiresAt() { return passwordResetExpiresAt; }
+    public void setPasswordResetExpiresAt(LocalDateTime passwordResetExpiresAt) {
+        this.passwordResetExpiresAt = passwordResetExpiresAt;
     }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
