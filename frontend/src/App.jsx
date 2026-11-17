@@ -1,26 +1,27 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import AnimatedBackground from './components/AnimatedBackground';
 import CoursePage from './pages/CoursePage';
-import PracticePage from './pages/PracticePage';
-import SuccessStoriesPage from './pages/SuccessStoriesPage';
-import ReviewsPage from './pages/ReviewsPage';
-import JobPortalPage from './pages/JobPortalPage';
-import PublicLayout from './components/PublicLayout';
-import LoginPage from './components/LoginPage';
-import RegistrationPage from './components/RegistrationPage';
-import UnderReviewScreen from './components/UnderReviewScreen';
-import WelcomeScreen from './components/WelcomeScreen';
-import AccountDetailsScreen from './components/AccountDetailsScreen';
-import EditProfileScreen from './components/EditProfileScreen';
-import PortalsScreen from './components/PortalsScreen';
-import AdminApprovalsScreen from './components/AdminApprovalsScreen';
-import AdminVerificationsScreen from './components/AdminVerificationsScreen';
-import AccessStoppedScreen from './components/AccessStoppedScreen';
 import { API_BASE } from './config/api';
 import { ACTION_LINKS } from './config/siteConfig';
 import './App.css';
+
+const PracticePage = lazy(() => import('./pages/PracticePage'));
+const SuccessStoriesPage = lazy(() => import('./pages/SuccessStoriesPage'));
+const ReviewsPage = lazy(() => import('./pages/ReviewsPage'));
+const JobPortalPage = lazy(() => import('./pages/JobPortalPage'));
+import PublicLayout from './components/PublicLayout';
+const LoginPage = lazy(() => import('./components/LoginPage'));
+const RegistrationPage = lazy(() => import('./components/RegistrationPage'));
+const UnderReviewScreen = lazy(() => import('./components/UnderReviewScreen'));
+const WelcomeScreen = lazy(() => import('./components/WelcomeScreen'));
+const AccountDetailsScreen = lazy(() => import('./components/AccountDetailsScreen'));
+const EditProfileScreen = lazy(() => import('./components/EditProfileScreen'));
+const PortalsScreen = lazy(() => import('./components/PortalsScreen'));
+const AdminApprovalsScreen = lazy(() => import('./components/AdminApprovalsScreen'));
+const AdminVerificationsScreen = lazy(() => import('./components/AdminVerificationsScreen'));
+const AccessStoppedScreen = lazy(() => import('./components/AccessStoppedScreen'));
 
 function App() {
   const navigate = useNavigate();
@@ -188,6 +189,7 @@ function App() {
       <AnimatedBackground />
 
       {/* Main Screen Router */}
+      <Suspense fallback={null}>
       {!currentUser ? (
         <Routes>
           <Route path="/" element={<CoursePage />} />
@@ -307,6 +309,7 @@ function App() {
           )}
         </div>
       )}
+      </Suspense>
     </>
   );
 }
