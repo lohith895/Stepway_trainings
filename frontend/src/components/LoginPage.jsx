@@ -14,7 +14,12 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
 
   // Mode: "login" or "forgot"
   const [mode, setMode] = useState('login');
+  const [forgotStep, setForgotStep] = useState('request'); // "request" | "reset"
   const [forgotEmail, setForgotEmail] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotFeedback, setForgotFeedback] = useState(null);
 
@@ -81,6 +86,8 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
       const response = await axios.post(`${API_BASE}/auth/forgot-password`, {
         email: targetForgotEmail
       });
+      setForgotEmail(targetForgotEmail);
+      setForgotStep('reset');
       setForgotFeedback({
         type: 'success',
         text: response.data.message || 'Password reset instructions have been sent!'
@@ -89,7 +96,56 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
       console.error('Forgot password error:', err);
       setForgotFeedback({
         type: 'error',
-        text: 'Failed to dispatch reset email. Please ensure backend is active.'
+        text: err.response?.data?.message || 'Failed to dispatch reset email. Please ensure backend is active.'
+      });
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setForgotFeedback(null);
+
+    const trimmedCode = resetCode.trim().toUpperCase();
+    if (!trimmedCode) {
+      setForgotFeedback({ type: 'error', text: 'Please enter the 6-digit reset code from your email.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setForgotFeedback({ type: 'error', text: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setForgotFeedback({ type: 'error', text: 'Passwords do not match.' });
+      return;
+    }
+
+    setForgotLoading(true);
+    try {
+      const response = await axios.post(`${API_BASE}/auth/reset-password`, {
+        email: forgotEmail.trim(),
+        resetCode: trimmedCode,
+        newPassword
+      });
+
+      setEmail(forgotEmail.trim());
+      setPassword('');
+      setErrorMsg('');
+      setSuccessMsg(
+        response.data.message || 'Password has been successfully updated. You can now sign in with your new password.'
+      );
+      setResetCode('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setForgotStep('request');
+      setForgotFeedback(null);
+      setMode('login');
+    } catch (err) {
+      console.error('Reset password error:', err);
+      setForgotFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Invalid or expired reset code. Please check the code and try again.'
       });
     } finally {
       setForgotLoading(false);
@@ -180,6 +236,11 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
                   className="forgot-password-link"
                   onClick={() => {
                     setMode('forgot');
+                    setForgotStep('request');
+                    setForgotFeedback(null);
+                    setResetCode('');
+                    setNewPassword('');
+                    setConfirmNewPassword('');
                     setForgotEmail(email);
                   }}
                 >
@@ -224,8 +285,8 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
                 </div>
               )}
             </form>
-          ) : (
-            /* Forgot Password View */
+          ) : forgotStep === 'request' ? (
+            /* Forgot Password Step 1: Request Reset Code */
             <form onSubmit={handleForgotPassword} className="login-form">
               <div className="forgot-header">
                 <KeyRound size={28} className="forgot-icon" />
@@ -275,9 +336,135 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
                 <button
                   type="button"
                   className="forgot-password-link"
-                  onClick={() => setMode('login')}
+                  onClick={() => {
+                    setMode('login');
+                    setForgotStep('request');
+                    setForgotFeedback(null);
+                  }}
                 >
                   ← Back to Sign in
+                </button>
+              </div>
+            </form>
+          ) : (
+            /* Forgot Password Step 2: Enter Reset Code & New Password */
+            <form onSubmit={handleResetPassword} className="login-form">
+              <div className="forgot-header">
+                <KeyRound size={28} className="forgot-icon" />
+                <h3>Enter Reset Code</h3>
+                <p>
+                  Enter the 6-character security code sent to <strong>{forgotEmail}</strong> and set your new password.
+                </p>
+              </div>
+
+              {forgotFeedback && (
+                <div className={`login-alert alert-${forgotFeedback.type}`}>
+                  {forgotFeedback.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+                  <span>{forgotFeedback.text}</span>
+                </div>
+              )}
+
+              <div className="login-field-group">
+                <label className="login-field-label" htmlFor="reset-code-input">
+                  Security Reset Code
+                </label>
+                <div className="login-input-wrapper">
+                  <KeyRound className="login-input-icon" size={20} strokeWidth={1.8} />
+                  <input
+                    id="reset-code-input"
+                    type="text"
+                    required
+                    maxLength={6}
+                    placeholder="e.g. E4F004"
+                    className="login-input"
+                    style={{ letterSpacing: '0.15em', fontWeight: 600 }}
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.toUpperCase())}
+                    autoComplete="one-time-code"
+                  />
+                </div>
+              </div>
+
+              <div className="login-field-group">
+                <label className="login-field-label" htmlFor="new-password-input">
+                  New Password
+                </label>
+                <div className="login-input-wrapper">
+                  <Lock className="login-input-icon" size={20} strokeWidth={1.8} />
+                  <input
+                    id="new-password-input"
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    placeholder="At least 6 characters"
+                    className="login-input"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showNewPassword ? <EyeOff size={19} strokeWidth={1.8} /> : <Eye size={19} strokeWidth={1.8} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="login-field-group">
+                <label className="login-field-label" htmlFor="confirm-new-password-input">
+                  Confirm New Password
+                </label>
+                <div className="login-input-wrapper">
+                  <Lock className="login-input-icon" size={20} strokeWidth={1.8} />
+                  <input
+                    id="confirm-new-password-input"
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    placeholder="Re-enter new password"
+                    className="login-input"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="btn-signin-glossy"
+                disabled={forgotLoading}
+              >
+                <span className="btn-sheen" />
+                <span className="btn-label">
+                  {forgotLoading ? 'Updating Password...' : 'Reset Password'}
+                </span>
+              </button>
+
+              <div className="login-link-row" style={{ justifyContent: 'space-between', marginTop: '6px' }}>
+                <button
+                  type="button"
+                  className="forgot-password-link"
+                  onClick={() => {
+                    setForgotStep('request');
+                    setForgotFeedback(null);
+                  }}
+                >
+                  ← Resend / Change Email
+                </button>
+                <button
+                  type="button"
+                  className="forgot-password-link"
+                  onClick={() => {
+                    setMode('login');
+                    setForgotStep('request');
+                    setForgotFeedback(null);
+                  }}
+                >
+                  Back to Sign in
                 </button>
               </div>
             </form>
