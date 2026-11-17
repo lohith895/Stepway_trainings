@@ -160,9 +160,9 @@ public class EmailService {
             props.put("mail.smtp.starttls.enable", "true");
             props.put("mail.smtp.starttls.required", "true");
         }
-        props.put("mail.smtp.connectiontimeout", "5000");
-        props.put("mail.smtp.timeout", "5000");
-        props.put("mail.smtp.writetimeout", "5000");
+        props.put("mail.smtp.connectiontimeout", "15000");
+        props.put("mail.smtp.timeout", "15000");
+        props.put("mail.smtp.writetimeout", "15000");
         return sender;
     }
 
@@ -229,10 +229,15 @@ public class EmailService {
     }
 
     public void sendSimpleEmail(String to, String subject, String body) {
+        sendSimpleEmailSync(to, subject, body);
+    }
+
+    public MailDispatchResult sendSimpleEmailSync(String to, String subject, String body) {
         ActiveMailConfig cfg = resolveActiveConfig();
         if ("none".equals(cfg.source())) {
-            log.warn("Simple email to {} skipped: SMTP credentials not configured.", to);
-            return;
+            String msg = "SMTP credentials are not configured. Set MAIL_USERNAME & MAIL_PASSWORD in environment variables or Admin Mail Settings.";
+            log.warn("Simple email to {} skipped: {}", to, msg);
+            return new MailDispatchResult(false, false, msg);
         }
         try {
             JavaMailSender sender = buildMailSender(cfg);
@@ -244,9 +249,17 @@ public class EmailService {
             message.setSubject(subject);
             message.setText(body);
             sender.send(message);
-            log.info("Email sent successfully to {}", to);
+            log.info("Email sent successfully to {} via {}", to, cfg.source());
+            return new MailDispatchResult(true, true, "Email delivered to " + to + ".");
+        } catch (MailAuthenticationException e) {
+            String msg = "SMTP authentication failed for " + cfg.username()
+                    + ". Ensure 2-Step Verification is ON and use a 16-character Gmail App Password.";
+            log.warn("Simple email auth failed for {}: {}", to, e.getMessage());
+            return new MailDispatchResult(false, true, msg);
         } catch (Exception e) {
+            String msg = "SMTP dispatch failed for " + to + ": " + e.getMessage();
             log.warn("Could not dispatch email via SMTP to {}: {}", to, e.getMessage());
+            return new MailDispatchResult(false, true, msg);
         }
     }
 

@@ -351,7 +351,13 @@ public class AuthenticationController {
                     + "If you did not request this, please ignore this email.\n\n"
                     + "Best regards,\nStepway Trainings Team";
 
-            emailService.sendSimpleEmail(user.getEmail(), subject, body);
+            EmailService.MailDispatchResult mailResult = emailService.sendSimpleEmailSync(user.getEmail(), subject, body);
+            if (!mailResult.sent()) {
+                log.error("Password reset email failed for {}: {}", user.getEmail(), mailResult.message());
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                        "message", mailResult.message()
+                ));
+            }
 
             return ResponseEntity.ok(Map.of(
                     "message", "Password reset instructions and security code have been sent to " + email,
