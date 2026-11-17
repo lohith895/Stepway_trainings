@@ -41,6 +41,20 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
   const [modalError, setModalError] = useState('');
   const [savingModal, setSavingModal] = useState(false);
 
+  // Admin Mail Setup state
+  const [mailStatus, setMailStatus] = useState(null);
+  const [showMailSetup, setShowMailSetup] = useState(false);
+  const [mailForm, setMailForm] = useState({
+    host: 'smtp.gmail.com',
+    port: '587',
+    username: '',
+    password: '',
+    fromName: 'Stepway Trainings'
+  });
+  const [savingMail, setSavingMail] = useState(false);
+  const [testingMail, setTestingMail] = useState(false);
+  const [testMailTo, setTestMailTo] = useState('');
+
   const syncCandidateResponse = useCallback((data) => {
     const list = Array.isArray(data?.candidates) ? data.candidates : [];
     setCandidates(list);
@@ -78,8 +92,32 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
     }
   }, [syncCandidateResponse]);
 
+  const fetchMailStatus = useCallback(async () => {
+    try {
+      const res = await axios.get(`${API_ADMIN}/mail-status`);
+      const st = res.data;
+      setMailStatus(st);
+      setMailForm((prev) => ({
+        ...prev,
+        host: st.host || 'smtp.gmail.com',
+        port: String(st.port || 587),
+        username: st.username || '',
+        fromName: (st.fromName || 'Stepway Trainings').replace(/^"|"$/g, '')
+      }));
+      if (st.username) {
+        setTestMailTo((prev) => prev || st.username);
+      }
+      if (!st.configured) {
+        setShowMailSetup(true);
+      }
+    } catch (err) {
+      console.error('Failed to load mail status:', err);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
+    fetchMailStatus();
     axios.get(`${API_ADMIN}/candidates`)
       .then((res) => {
         if (active) syncCandidateResponse(res.data);
@@ -234,6 +272,61 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
       });
     } finally {
       setProcessingEmail(null);
+    }
+  };
+
+  const handleSaveMailSettings = async (e) => {
+    e.preventDefault();
+    setSavingMail(true);
+    setActionFeedback(null);
+    try {
+      const res = await axios.post(`${API_ADMIN}/mail-settings`, {
+        host: mailForm.host.trim() || 'smtp.gmail.com',
+        port: Number(mailForm.port) || 587,
+        username: mailForm.username.trim(),
+        password: mailForm.password,
+        from: mailForm.username.trim(),
+        fromName: mailForm.fromName.trim() || 'Stepway Trainings'
+      });
+      if (res.data?.mailStatus) {
+        setMailStatus(res.data.mailStatus);
+      } else {
+        await fetchMailStatus();
+      }
+      setMailForm((prev) => ({ ...prev, password: '' }));
+      setActionFeedback({
+        type: 'success',
+        message: res.data?.message || 'SMTP mail settings saved to MongoDB.'
+      });
+    } catch (err) {
+      setActionFeedback({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to save SMTP mail settings.'
+      });
+    } finally {
+      setSavingMail(false);
+    }
+  };
+
+  const handleSendTestMail = async (e) => {
+    e.preventDefault();
+    setTestingMail(true);
+    setActionFeedback(null);
+    try {
+      const res = await axios.post(`${API_ADMIN}/test-mail`, {
+        to: testMailTo.trim() || mailForm.username.trim()
+      });
+      setActionFeedback({
+        type: res.data?.success ? 'success' : 'warning',
+        message: res.data?.message || 'Test email request completed.'
+      });
+    } catch (err) {
+      setActionFeedback({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to send test email.'
+      });
+    } finally {
+      setTestingMail(false);
     }
   };
 
@@ -468,6 +561,93 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
             <div className={`portal-alert alert-${actionFeedback.type} mb-4`}>
               {actionFeedback.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
               <span>{actionFeedback.message}</span>
+            </div>
+          )}
+
+          {/* Admin Mail Setup & SMTP Status Bar */}
+          {mailStatus && (
+            <div className={`mail-status-bar ${mailStatus.configured ? 'mail-ready' : 'mail-missing'}`}>
+              <div className="mail-status-summary">
+                <div className="mail-status-title-row">
+                  {mailStatus.configured ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+                  <span>
+                    {mailStatus.configured
+                      ? `SMTP Mail Ready (${mailStatus.username} via ${mailStatus.source})`
+                      : 'SMTP Mail Not Configured — Enter Gmail & App Password below to enable acceptance & reset emails.'}
+                  </span>
+                </div>
+                <div className="mail-status-actions">
+                  <button
+                    type="button"
+                    className="btn-mail-inline"
+                    onClick={() => setShowMailSetup((prev) => !prev)}
+                  >
+                    <Mail size={14} />
+                    <span>{showMailSetup ? 'Hide Setup' : 'Setup & Test'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {showMailSetup && (
+                <div className="mail-setup-details">
+                  <ol className="mail-setup-steps">
+                    <li>Turn on 2-Step Verification on your sender Google account and create a 16-character <strong>App Password</strong>.</li>
+                    <li>Save your Gmail &amp; App Password below (stored in MongoDB, no server restart required), then click <strong>Send Test Email</strong>.</li>
+                  </ol>
+
+                  <form onSubmit={handleSaveMailSettings} className="mail-config-grid">
+                    <input
+                      type="text"
+                      placeholder="SMTP Host (smtp.gmail.com)"
+                      value={mailForm.host}
+                      onChange={(e) => setMailForm({ ...mailForm, host: e.target.value })}
+                      className="mail-test-input mail-host-input"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Port"
+                      value={mailForm.port}
+                      onChange={(e) => setMailForm({ ...mailForm, port: e.target.value })}
+                      className="mail-test-input mail-port-input"
+                    />
+                    <input
+                      type="email"
+                      required
+                      placeholder="Sender Gmail (e.g. stepwaytrainings@gmail.com)"
+                      value={mailForm.username}
+                      onChange={(e) => setMailForm({ ...mailForm, username: e.target.value })}
+                      className="mail-test-input"
+                    />
+                    <input
+                      type="password"
+                      placeholder={mailStatus.configured ? 'New 16-char App Password (optional)' : '16-char Gmail App Password *'}
+                      required={!mailStatus.configured}
+                      value={mailForm.password}
+                      onChange={(e) => setMailForm({ ...mailForm, password: e.target.value })}
+                      className="mail-test-input"
+                      autoComplete="new-password"
+                    />
+                    <button type="submit" className="btn-save-mail-cfg" disabled={savingMail}>
+                      <Save size={14} />
+                      <span>{savingMail ? 'Saving...' : 'Save Mail Settings'}</span>
+                    </button>
+                  </form>
+
+                  <form onSubmit={handleSendTestMail} className="mail-test-form">
+                    <input
+                      type="email"
+                      placeholder="Test recipient email"
+                      value={testMailTo}
+                      onChange={(e) => setTestMailTo(e.target.value)}
+                      className="mail-test-input"
+                    />
+                    <button type="submit" className="btn-send-test-mail" disabled={testingMail}>
+                      <Send size={14} />
+                      <span>{testingMail ? 'Sending...' : 'Send Test Email'}</span>
+                    </button>
+                  </form>
+                </div>
+              )}
             </div>
           )}
 
