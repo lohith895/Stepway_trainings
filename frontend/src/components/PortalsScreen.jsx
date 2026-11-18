@@ -155,7 +155,7 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
           if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
             onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
           } else if (reason === 'SESSION_REPLACED' && onAccessRevoked) {
-            onAccessRevoked('You have been logged out because your account was signed in from another browser.');
+            onAccessRevoked('You have been logged out ');
           } else {
             setLockedModal({
               ...portal,
