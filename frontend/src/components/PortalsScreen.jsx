@@ -86,7 +86,12 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
     return false;
   };
 
-  const GST_PORTAL_BASE = import.meta.env.VITE_GST_PORTAL_URL || 'https://169.58.11.139/#home';
+  // GST demo portal always launches the hosted portal; ignore stale localhost overrides from old .env values
+  const DEFAULT_GST_PORTAL_URL = 'https://169.58.11.139/#home';
+  const envGstUrl = (import.meta.env.VITE_GST_PORTAL_URL || '').trim();
+  const GST_PORTAL_BASE = envGstUrl && !/localhost|127\.0\.0\.1/i.test(envGstUrl)
+    ? envGstUrl
+    : DEFAULT_GST_PORTAL_URL;
 
   const isPortalNavigationDisabled = (portal) => {
     const key = (portal?.iconKey || '').toLowerCase();
