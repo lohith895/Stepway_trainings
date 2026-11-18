@@ -52,6 +52,42 @@ function App() {
     navigate('/login');
   }, [navigate]);
 
+  // Enforce single active browser session: if the user logs in from another browser, log this session out immediately
+  useEffect(() => {
+    if (!currentUser?.email || !currentUser?.token) return;
+
+    let cancelled = false;
+    const verifySingleSession = () => {
+      axios.get(
+        `${API_BASE}/auth/verify-session?email=${encodeURIComponent(currentUser.email)}&token=${encodeURIComponent(currentUser.token)}`
+      ).catch((err) => {
+        if (cancelled) return;
+        if (err.response?.status === 401) {
+          revokeStudentSession(
+            err.response?.data?.message ||
+            'You have been logged out because your account was signed in from another browser.'
+          );
+        }
+      });
+    };
+
+    const intervalId = setInterval(verifySingleSession, 4000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        verifySingleSession();
+      }
+    };
+    window.addEventListener('focus', verifySingleSession);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+      window.removeEventListener('focus', verifySingleSession);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [currentUser, revokeStudentSession]);
+
   // Continuously verify live DB access so if Admin flips Portal Access OFF, active student sessions transition to access-stopped
   useEffect(() => {
     if (!currentUser || currentUser.role === 'ADMIN') return;
@@ -144,7 +180,13 @@ function App() {
 
   // Merge DB user role/course metadata with fetched profile so there is no hardcoded role fallback
   const effectiveProfile = currentUser
-    ? { ...(profile || {}), role: currentUser.role, name: profile?.name || currentUser.name, email: profile?.email || currentUser.email }
+    ? {
+        ...(profile || {}),
+        role: currentUser.role,
+        name: profile?.name || currentUser.name,
+        email: profile?.email || currentUser.email,
+        sessionToken: currentUser.token
+      }
     : profile;
 
   const handleLoginSuccess = (authData) => {

@@ -129,6 +129,8 @@ public class AuthenticationController {
         }
 
         String token = "stepway_" + UUID.randomUUID().toString().replace("-", "");
+        user.setActiveSessionToken(token);
+        userRepository.save(user);
 
         String courseType = user.getCourseType();
         List<String> accessiblePortals = user.getAccessiblePortals();
@@ -470,11 +472,43 @@ public class AuthenticationController {
                 "historyCount", user.getIpHistory() != null ? user.getIpHistory().size() : 0));
     }
 
+    @GetMapping("/verify-session")
+    public ResponseEntity<Map<String, Object>> verifySession(
+            @RequestParam String email,
+            @RequestParam String token) {
+        if (isEmpty(email) || isEmpty(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "valid", false,
+                    "reason", "INVALID_SESSION",
+                    "message", "Session expired. Please sign in again."));
+        }
+
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "valid", false,
+                    "reason", "USER_NOT_FOUND",
+                    "message", "Account not found."));
+        }
+
+        User user = userOpt.get();
+        String activeToken = user.getActiveSessionToken();
+        if (activeToken == null || !activeToken.equals(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "valid", false,
+                    "reason", "SESSION_REPLACED",
+                    "message", "You have been logged out because your account was signed in from another browser."));
+        }
+
+        return ResponseEntity.ok(Map.of("valid", true));
+    }
+
     @GetMapping("/verify-portal-access")
     public ResponseEntity<Map<String, Object>> verifyPortalAccess(
             @RequestParam String email,
             @RequestParam(required = false, defaultValue = "gst") String portal,
             @RequestParam(required = false) String clientIp,
+            @RequestParam(required = false) String token,
             HttpServletRequest httpRequest) {
 
         if (isEmpty(email)) {
@@ -490,6 +524,15 @@ public class AuthenticationController {
         }
 
         User user = userOpt.get();
+        if (!isEmpty(token)) {
+            String activeToken = user.getActiveSessionToken();
+            if (activeToken == null || !activeToken.equals(token)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                        "valid", false,
+                        "reason", "SESSION_REPLACED",
+                        "message", "You have been logged out because your account was signed in from another browser."));
+            }
+        }
         boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
 
         // 1. Check if portal access is stopped by admin

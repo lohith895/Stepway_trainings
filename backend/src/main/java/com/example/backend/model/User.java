@@ -33,6 +33,7 @@ public class User {
     private String pendingApprovalPassword;
     private String passwordResetCode;
     private LocalDateTime passwordResetExpiresAt;
+    private String activeSessionToken;
     private LocalDateTime createdAt;
 
     public User() {
@@ -212,6 +213,9 @@ public class User {
     public void setPasswordResetExpiresAt(LocalDateTime passwordResetExpiresAt) {
         this.passwordResetExpiresAt = passwordResetExpiresAt;
     }
+
+    public String getActiveSessionToken() { return activeSessionToken; }
+    public void setActiveSessionToken(String activeSessionToken) { this.activeSessionToken = activeSessionToken; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

@@ -146,13 +146,16 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
           return;
         }
 
+        const tokenQuery = profile?.sessionToken ? `&token=${encodeURIComponent(profile.sessionToken)}` : '';
         const res = await axios.get(
-          `${API_BASE}/auth/verify-portal-access?email=${encodeURIComponent(profile.email)}&portal=${encodeURIComponent(portalKey)}&clientIp=${encodeURIComponent(currentIp)}`
+          `${API_BASE}/auth/verify-portal-access?email=${encodeURIComponent(profile.email)}&portal=${encodeURIComponent(portalKey)}&clientIp=${encodeURIComponent(currentIp)}${tokenQuery}`
         );
         if (!res.data?.valid) {
           const reason = res.data?.reason;
           if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
             onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
+          } else if (reason === 'SESSION_REPLACED' && onAccessRevoked) {
+            onAccessRevoked('You have been logged out because your account was signed in from another browser.');
           } else {
             setLockedModal({
               ...portal,
@@ -163,6 +166,13 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
           return;
         }
       } catch (err) {
+        if (err.response?.status === 401 && err.response?.data?.reason === 'SESSION_REPLACED' && onAccessRevoked) {
+          onAccessRevoked(
+            err.response?.data?.message ||
+            'You have been logged out because your account was signed in from another browser.'
+          );
+          return;
+        }
         if (err.response?.status === 403) {
           const reason = err.response?.data?.reason;
           if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
@@ -192,7 +202,8 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
       const launchUrl = getPortalLaunchUrl(portal);
       if (launchUrl) {
         const finalUrl = appendStudentEmail(launchUrl, profile?.email);
-        window.open(finalUrl, '_blank', 'noopener,noreferrer');
+        // Open in the same tab so refreshing/navigating clears the Stepway session
+        window.location.assign(finalUrl);
         return;
       }
       setActivePortalModal(portal);
