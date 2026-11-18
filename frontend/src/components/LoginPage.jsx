@@ -29,9 +29,14 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
     setErrorMsg('');
     setSuccessMsg('');
 
-    // If submitted empty, seamlessly use default student credentials so sign-in works instantly
-    const targetEmail = (email && email.trim()) ? email.trim() : 'lohith@example.com';
-    const targetPassword = password ? password : 'lohith123';
+    const targetEmail = email.trim();
+    const targetPassword = password;
+
+    if (!targetEmail || !targetPassword) {
+      setErrorMsg('Please enter both your email address and password.');
+      setIsLoading(false);
+      return;
+    }
 
     try {
       const response = await axios.post(`${API_BASE}/auth/login`, {
@@ -80,7 +85,12 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
     setForgotLoading(true);
     setForgotFeedback(null);
 
-    const targetForgotEmail = forgotEmail.trim() || 'lohith@example.com';
+    const targetForgotEmail = forgotEmail.trim();
+    if (!targetForgotEmail) {
+      setForgotFeedback({ type: 'error', text: 'Please enter your registered email address.' });
+      setForgotLoading(false);
+      return;
+    }
 
     try {
       const response = await axios.post(`${API_BASE}/auth/forgot-password`, {
@@ -193,6 +203,7 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
                   <input
                     id="email-input"
                     type="email"
+                    required
                     placeholder="Email address"
                     className="login-input"
                     value={email}
@@ -212,6 +223,7 @@ export default function LoginPage({ onLoginSuccess, onNavigateToRegister, onUnde
                   <input
                     id="password-input"
                     type={showPassword ? 'text' : 'password'}
+                    required
                     placeholder="Password"
                     className="login-input"
                     value={password}

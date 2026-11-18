@@ -35,8 +35,8 @@ public class AuthenticationController {
     private final Map<String, String> resetTokens = new ConcurrentHashMap<>();
 
     public AuthenticationController(UserRepository userRepository,
-                          StudentProfileRepository profileRepository,
-                          EmailService emailService) {
+            StudentProfileRepository profileRepository,
+            EmailService emailService) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.emailService = emailService;
@@ -48,8 +48,7 @@ public class AuthenticationController {
         boolean isLoopback = isLoopbackOrEmpty(ip);
         return ResponseEntity.ok(Map.of(
                 "ip", ip,
-                "isLoopback", isLoopback
-        ));
+                "isLoopback", isLoopback));
     }
 
     @PostMapping("/login")
@@ -75,7 +74,8 @@ public class AuthenticationController {
         User user = userOpt.get();
 
         boolean passwordMatches = request.getPassword().equals(user.getPassword()) ||
-                (user.getPassword() != null && user.getPassword().startsWith("$2") && PASSWORD_ENCODER.matches(request.getPassword(), user.getPassword()));
+                (user.getPassword() != null && user.getPassword().startsWith("$2")
+                        && PASSWORD_ENCODER.matches(request.getPassword(), user.getPassword()));
 
         if (!passwordMatches) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(LoginResponse.builder()
@@ -107,7 +107,8 @@ public class AuthenticationController {
             }
         }
 
-        // Check if user is approved and has portal access switched ON (Admins always have access)
+        // Check if user is approved and has portal access switched ON (Admins always
+        // have access)
         boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
         boolean hasAccess = isAdmin || (user.isApproved() && Boolean.TRUE.equals(user.getPortalAccessEnabled()));
         boolean isDisabled = !isAdmin && ("ACCESS_DISABLED".equalsIgnoreCase(user.getStatus())
@@ -171,14 +172,17 @@ public class AuthenticationController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<LoginResponse> register(@RequestBody RegistrationRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<LoginResponse> register(@RequestBody RegistrationRequest request,
+            HttpServletRequest httpRequest) {
         log.info("Registration attempt for email: {}", request.getEmail());
 
-        // Detect IP on server from the incoming request (X-Forwarded-For / X-Real-IP / RemoteAddr)
+        // Detect IP on server from the incoming request (X-Forwarded-For / X-Real-IP /
+        // RemoteAddr)
         String serverDetectedIp = extractClientIp(httpRequest);
         serverDetectedIp = cleanIp(serverDetectedIp);
 
-        // Fallback only if local dev loopback (127.0.0.1) and client provided a valid non-empty IP
+        // Fallback only if local dev loopback (127.0.0.1) and client provided a valid
+        // non-empty IP
         String finalIp = serverDetectedIp;
         if (isLoopbackOrEmpty(finalIp) && !isEmpty(request.getIpAddress())) {
             finalIp = cleanIp(request.getIpAddress().trim());
@@ -186,18 +190,19 @@ public class AuthenticationController {
 
         // Validate mandatory fields
         if (isEmpty(request.getName()) ||
-            isEmpty(request.getEmail()) ||
-            isEmpty(request.getPhone()) ||
-            isEmpty(request.getAddress()) ||
-            isEmpty(request.getPincode()) ||
-            isEmpty(request.getCity()) ||
-            isEmpty(request.getState()) ||
-            isEmpty(finalIp) ||
-            isEmpty(request.getPassword()) ||
-            isEmpty(request.getConfirmPassword())) {
+                isEmpty(request.getEmail()) ||
+                isEmpty(request.getPhone()) ||
+                isEmpty(request.getAddress()) ||
+                isEmpty(request.getPincode()) ||
+                isEmpty(request.getCity()) ||
+                isEmpty(request.getState()) ||
+                isEmpty(finalIp) ||
+                isEmpty(request.getPassword()) ||
+                isEmpty(request.getConfirmPassword())) {
             return ResponseEntity.badRequest().body(LoginResponse.builder()
                     .success(false)
-                    .message("All fields are mandatory: Full Name, Email, Phone number, Address, Pincode, City, State, IP address, Password, Confirm password.")
+                    .message(
+                            "All fields are mandatory: Full Name, Email, Phone number, Address, Pincode, City, State, IP address, Password, Confirm password.")
                     .build());
         }
 
@@ -220,13 +225,15 @@ public class AuthenticationController {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(LoginResponse.builder()
                     .success(false)
-                    .message("An account with this email address already exists. Please sign in or use a different email.")
+                    .message(
+                            "An account with this email address already exists. Please sign in or use a different email.")
                     .build());
         }
 
         LocalDateTime now = LocalDateTime.now();
 
-        // Student does not pick Type of Course Required during registration; Admin assigns it on approval
+        // Student does not pick Type of Course Required during registration; Admin
+        // assigns it on approval
         String courseType = "";
         List<String> accessiblePortals = List.of();
 
@@ -288,7 +295,8 @@ public class AuthenticationController {
 
         log.info("Student registered successfully with PENDING_APPROVAL: {} (Course Type: {})", email, courseType);
 
-        // Send registration pending-approval email asking candidate to wait for approval
+        // Send registration pending-approval email asking candidate to wait for
+        // approval
         emailService.sendRegistrationPendingEmail(newUser.getName(), email, trainingId);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(LoginResponse.builder()
@@ -330,8 +338,7 @@ public class AuthenticationController {
                 "paymentVerified", Boolean.TRUE.equals(user.getPaymentVerified()),
                 "amountPaid", user.getAmountPaid() != null ? user.getAmountPaid() : 0.0,
                 "courseType", courseType,
-                "accessiblePortals", accessiblePortals
-        ));
+                "accessiblePortals", accessiblePortals));
     }
 
     @PostMapping("/forgot-password")
@@ -354,22 +361,20 @@ public class AuthenticationController {
                     + "If you did not request this, please ignore this email.\n\n"
                     + "Best regards,\nStepway Trainings Team";
 
-            EmailService.MailDispatchResult mailResult = emailService.sendSimpleEmailSync(user.getEmail(), subject, body);
+            EmailService.MailDispatchResult mailResult = emailService.sendSimpleEmailSync(user.getEmail(), subject,
+                    body);
             if (!mailResult.sent()) {
                 log.error("Password reset email failed for {}: {}", user.getEmail(), mailResult.message());
                 return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
-                        "message", mailResult.message()
-                ));
+                        "message", mailResult.message()));
             }
 
             return ResponseEntity.ok(Map.of(
                     "message", "Password reset instructions and security code have been sent to " + email,
-                    "resetCode", resetToken
-            ));
+                    "resetCode", resetToken));
         } else {
             return ResponseEntity.ok(Map.of(
-                    "message", "If an account exists for " + email + ", password reset instructions have been sent."
-            ));
+                    "message", "If an account exists for " + email + ", password reset instructions have been sent."));
         }
     }
 
@@ -381,15 +386,13 @@ public class AuthenticationController {
 
         if (email.isEmpty() || code.isEmpty() || newPassword == null || newPassword.length() < 6) {
             return ResponseEntity.badRequest().body(Map.of(
-                    "message", "Invalid reset parameters or password must be at least 6 characters"
-            ));
+                    "message", "Invalid reset parameters or password must be at least 6 characters"));
         }
 
         Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
         if (userOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
-                    "message", "User not found"
-            ));
+                    "message", "User not found"));
         }
 
         User user = userOpt.get();
@@ -402,8 +405,7 @@ public class AuthenticationController {
 
         if (!dbMatches && !memMatches) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
-                    "message", "Invalid or expired reset code"
-            ));
+                    "message", "Invalid or expired reset code"));
         }
 
         user.setPassword(PASSWORD_ENCODER.encode(newPassword));
@@ -414,12 +416,12 @@ public class AuthenticationController {
         resetTokens.remove(email);
 
         return ResponseEntity.ok(Map.of(
-                "message", "Password has been successfully updated. You can now login with your new password."
-        ));
+                "message", "Password has been successfully updated. You can now login with your new password."));
     }
 
     @PostMapping("/sync-ip")
-    public ResponseEntity<Map<String, Object>> syncClientIp(@RequestBody(required = false) Map<String, String> body, HttpServletRequest httpRequest) {
+    public ResponseEntity<Map<String, Object>> syncClientIp(@RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest httpRequest) {
         String email = body != null ? body.get("email") : null;
         if (email == null || email.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Email is required"));
@@ -438,14 +440,16 @@ public class AuthenticationController {
 
         Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "User not found"));
         }
 
         User user = userOpt.get();
         boolean changed = !clientIp.equalsIgnoreCase(user.getIpAddress());
         if (changed || user.getIpAddress() == null) {
             String source = (body != null && body.containsKey("source") && !isEmpty(body.get("source")))
-                    ? body.get("source") : "NETWORK_CHANGE";
+                    ? body.get("source")
+                    : "NETWORK_CHANGE";
             user.recordIpChange(clientIp, source);
             userRepository.save(user);
 
@@ -463,8 +467,7 @@ public class AuthenticationController {
                 "email", user.getEmail(),
                 "currentIp", user.getIpAddress(),
                 "changed", changed,
-                "historyCount", user.getIpHistory() != null ? user.getIpHistory().size() : 0
-        ));
+                "historyCount", user.getIpHistory() != null ? user.getIpHistory().size() : 0));
     }
 
     @GetMapping("/verify-portal-access")
@@ -483,8 +486,7 @@ public class AuthenticationController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "valid", false,
                     "reason", "STUDENT_NOT_FOUND",
-                    "message", "Student account not found."
-            ));
+                    "message", "Student account not found."));
         }
 
         User user = userOpt.get();
@@ -498,8 +500,7 @@ public class AuthenticationController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "valid", false,
                     "reason", "PORTAL_ACCESS_STOPPED",
-                    "message", "Your Portal Access has been Stopped. Contact admin for further updates"
-            ));
+                    "message", "Your Portal Access has been Stopped. Contact admin for further updates"));
         }
 
         // 2. Check if approved
@@ -507,8 +508,7 @@ public class AuthenticationController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "valid", false,
                     "reason", "PENDING_APPROVAL",
-                    "message", "Account approval is pending. Contact admin."
-            ));
+                    "message", "Account approval is pending. Contact admin."));
         }
 
         // 3. Check accessible portal enrollment
@@ -517,13 +517,13 @@ public class AuthenticationController {
         if (accessible == null || accessible.isEmpty()) {
             accessible = StudentProfile.computeAccessiblePortals(user.getCourseType());
         }
-        boolean hasPortal = isAdmin || accessible.stream().anyMatch(p -> p.equalsIgnoreCase(portalKey) || p.contains(portalKey));
+        boolean hasPortal = isAdmin
+                || accessible.stream().anyMatch(p -> p.equalsIgnoreCase(portalKey) || p.contains(portalKey));
         if (!hasPortal) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "valid", false,
                     "reason", "PORTAL_NOT_ENROLLED",
-                    "message", "You are not enrolled for this portal under your current course type."
-            ));
+                    "message", "You are not enrolled for this portal under your current course type."));
         }
 
         // 4. Resolve client IP from incoming request or param
@@ -533,18 +533,34 @@ public class AuthenticationController {
         }
         incomingIp = cleanIp(incomingIp);
 
-        // If client IP arrived and differs from user's current IP, auto-sync so student continues seamlessly
-        if (!isLoopbackOrEmpty(incomingIp) && !incomingIp.equalsIgnoreCase(user.getIpAddress())) {
-            user.recordIpChange(incomingIp, "PORTAL_REQUEST_SYNC");
-            userRepository.save(user);
-
-            Optional<StudentProfile> profOpt = profileRepository.findByEmailIgnoreCase(email.trim());
-            if (profOpt.isPresent()) {
-                StudentProfile prof = profOpt.get();
-                prof.recordIpChange(incomingIp, "PORTAL_REQUEST_SYNC");
-                profileRepository.save(prof);
+        // Enforce IP match for non-admin students: portal only opens if IP is fetched &
+        // matches registered IP
+        if (!isAdmin) {
+            if (isLoopbackOrEmpty(incomingIp)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "valid", false,
+                        "reason", "IP_NOT_DETECTED",
+                        "message",
+                        "Unable to detect your current network IP address. Connect to your registered IP network to access this portal."));
             }
-            log.info("Single source of truth: Student IP synced during portal access verification for {}: {}", email, incomingIp);
+            String registeredIp = user.getIpAddress() != null ? user.getIpAddress().trim() : "";
+            if (registeredIp.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "valid", false,
+                        "reason", "IP_NOT_REGISTERED",
+                        "message",
+                        "No authorized IP address is registered on your account. Please update your IP in Edit Profile."));
+            }
+            if (!incomingIp.equalsIgnoreCase(registeredIp)) {
+                log.warn("Blocked portal access for {} due to IP mismatch: current={} registered={}", email, incomingIp,
+                        registeredIp);
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                        "valid", false,
+                        "reason", "IP_MISMATCH",
+                        "message",
+                        "Access denied: Your current IP (" + incomingIp + ") does not match your registered IP ("
+                                + registeredIp + "). Connect to your registered IP network to open this portal."));
+            }
         }
 
         return ResponseEntity.ok(Map.of(
@@ -554,8 +570,7 @@ public class AuthenticationController {
                 "portal", portalKey,
                 "currentIp", user.getIpAddress() != null ? user.getIpAddress() : incomingIp,
                 "portalAccessEnabled", true,
-                "courseType", user.getCourseType() != null ? user.getCourseType() : "All three courses"
-        ));
+                "courseType", user.getCourseType() != null ? user.getCourseType() : "All three courses"));
     }
 
     @GetMapping("/ip-history")
@@ -565,46 +580,44 @@ public class AuthenticationController {
         }
         Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email.trim());
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "User not found"));
         }
         User user = userOpt.get();
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "email", user.getEmail(),
                 "currentIp", user.getIpAddress() != null ? user.getIpAddress() : "",
-                "history", user.getIpHistory() != null ? user.getIpHistory() : List.of()
-        ));
+                "history", user.getIpHistory() != null ? user.getIpHistory() : List.of()));
     }
+
+    private static final List<String> IP_HEADER_CANDIDATES = List.of(
+            "X-Forwarded-For",
+            "CF-Connecting-IP",
+            "X-Real-IP",
+            "Proxy-Client-IP",
+            "WL-Proxy-Client-IP",
+            "HTTP_X_FORWARDED_FOR",
+            "HTTP_X_FORWARDED",
+            "HTTP_X_CLUSTER_CLIENT_IP",
+            "HTTP_CLIENT_IP",
+            "HTTP_FORWARDED_FOR",
+            "HTTP_FORWARDED");
 
     public static String extractClientIp(HttpServletRequest request) {
         if (request == null) {
             return "127.0.0.1";
         }
-        List<String> headerCandidates = List.of(
-                "X-Forwarded-For",
-                "CF-Connecting-IP",
-                "X-Real-IP",
-                "Proxy-Client-IP",
-                "WL-Proxy-Client-IP",
-                "HTTP_X_FORWARDED_FOR",
-                "HTTP_X_FORWARDED",
-                "HTTP_X_CLUSTER_CLIENT_IP",
-                "HTTP_CLIENT_IP",
-                "HTTP_FORWARDED_FOR",
-                "HTTP_FORWARDED"
-        );
-        for (String header : headerCandidates) {
+        for (String header : IP_HEADER_CANDIDATES) {
             String ipList = request.getHeader(header);
             if (ipList != null && !ipList.isBlank() && !"unknown".equalsIgnoreCase(ipList.trim())) {
-                String firstIp = ipList.split(",")[0].trim();
-                firstIp = cleanIp(firstIp);
+                String firstIp = cleanIp(ipList.split(",")[0].trim());
                 if (!firstIp.isBlank() && !"unknown".equalsIgnoreCase(firstIp)) {
                     return firstIp;
                 }
             }
         }
-        String remoteAddr = request.getRemoteAddr();
-        return cleanIp(remoteAddr);
+        return cleanIp(request.getRemoteAddr());
     }
 
     public static String cleanIp(String ip) {

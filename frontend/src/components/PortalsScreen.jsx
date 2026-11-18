@@ -5,12 +5,14 @@ import PortalHeader from './PortalHeader';
 import AccountSidebar from './AccountSidebar';
 import { GstIcon, IncomeTaxIcon, EWayBillIcon } from './PortalIcons';
 import { API_BASE } from '../config/api';
+import { detectClientIp } from '../utils/ip';
 
 export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessRevoked }) {
   const [portals, setPortals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activePortalModal, setActivePortalModal] = useState(null);
   const [lockedModal, setLockedModal] = useState(null);
+  const [verifyingPortal, setVerifyingPortal] = useState(null);
 
   const fetchPortals = () => {
     setLoading(true);
@@ -84,68 +86,107 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
     return false;
   };
 
-  const GST_PORTAL_BASE = import.meta.env.VITE_GST_PORTAL_URL || `${window.location.protocol}//${window.location.hostname}:5173/`;
-  const INCOMETAX_PORTAL_BASE = import.meta.env.VITE_INCOMETAX_PORTAL_URL || 'https://eportal.incometax.gov.in/iec/foservices/#/login';
-  const EWAYBILL_PORTAL_BASE = import.meta.env.VITE_EWAYBILL_PORTAL_URL || 'https://ewaybillgst.gov.in/';
+  const GST_PORTAL_BASE = import.meta.env.VITE_GST_PORTAL_URL || 'https://169.58.11.139/#home';
+
+  const isPortalNavigationDisabled = (portal) => {
+    const key = (portal?.iconKey || '').toLowerCase();
+    const title = (portal?.title || '').toLowerCase();
+    return (
+      key === 'incometax' ||
+      key === 'ewaybill' ||
+      title.includes('income') ||
+      title.includes('eway') ||
+      title.includes('e-way') ||
+      title.includes('way bill')
+    );
+  };
 
   const getPortalLaunchUrl = (portal) => {
+    if (isPortalNavigationDisabled(portal)) {
+      return '';
+    }
     const key = (portal?.iconKey || '').toLowerCase();
     if (key === 'gst' || (portal?.title || '').toLowerCase().includes('gst')) {
       return GST_PORTAL_BASE;
     }
-    if (key === 'incometax' || (portal?.title || '').toLowerCase().includes('income')) {
-      return INCOMETAX_PORTAL_BASE;
-    }
-    if (key === 'ewaybill' || (portal?.title || '').toLowerCase().includes('eway') || (portal?.title || '').toLowerCase().includes('way bill')) {
-      return EWAYBILL_PORTAL_BASE;
-    }
     return portal?.url || GST_PORTAL_BASE;
   };
 
+  const appendStudentEmail = (baseUrl, email) => {
+    if (!email) return baseUrl;
+    const hashIndex = baseUrl.indexOf('#');
+    const urlWithoutHash = hashIndex >= 0 ? baseUrl.slice(0, hashIndex) : baseUrl;
+    const hashPart = hashIndex >= 0 ? baseUrl.slice(hashIndex) : '';
+    const separator = urlWithoutHash.includes('?') ? '&' : '?';
+    return `${urlWithoutHash}${separator}studentEmail=${encodeURIComponent(email)}${hashPart}`;
+  };
+
   const handlePortalClick = async (portal) => {
+    if (isPortalNavigationDisabled(portal)) {
+      return;
+    }
     const portalKey = (portal?.iconKey || '').toLowerCase();
 
-    // Verify access against Stepway single source of truth
+    // Verify registration approval & live IP match against Stepway single source of truth
     if (profile?.role !== 'ADMIN' && profile?.email) {
+      setVerifyingPortal(portal.id || portalKey);
       try {
+        const currentIp = await detectClientIp();
+        if (!currentIp) {
+          setLockedModal({
+            ...portal,
+            lockReason: 'IP_NOT_DETECTED',
+            lockMessage: 'Unable to detect your current IP address. Please connect to your registered IP network and try again.'
+          });
+          return;
+        }
+
         const res = await axios.get(
-          `${API_BASE}/auth/verify-portal-access?email=${encodeURIComponent(profile.email)}&portal=${encodeURIComponent(portalKey)}`
+          `${API_BASE}/auth/verify-portal-access?email=${encodeURIComponent(profile.email)}&portal=${encodeURIComponent(portalKey)}&clientIp=${encodeURIComponent(currentIp)}`
         );
         if (!res.data?.valid) {
-          if (res.data?.reason === 'PORTAL_ACCESS_STOPPED') {
-            if (onAccessRevoked) {
-              onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
-            } else {
-              setLockedModal(portal);
-            }
+          const reason = res.data?.reason;
+          if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
+            onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
           } else {
-            setLockedModal(portal);
+            setLockedModal({
+              ...portal,
+              lockReason: reason || 'ACCESS_DENIED',
+              lockMessage: res.data?.message || 'Portal access is restricted.'
+            });
           }
           return;
         }
       } catch (err) {
         if (err.response?.status === 403) {
           const reason = err.response?.data?.reason;
-          if (reason === 'PORTAL_ACCESS_STOPPED') {
-            if (onAccessRevoked) {
-              onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
-            } else {
-              setLockedModal(portal);
-            }
-            return;
+          if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
+            onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
+          } else {
+            setLockedModal({
+              ...portal,
+              lockReason: reason || 'ACCESS_DENIED',
+              lockMessage: err.response?.data?.message || 'Portal access is restricted.'
+            });
           }
+          return;
         }
         console.error('Failed to verify live portal access against main server:', err);
+        setLockedModal({
+          ...portal,
+          lockReason: 'VERIFICATION_FAILED',
+          lockMessage: 'Could not verify your IP and registration status with the server. Please try again.'
+        });
+        return;
+      } finally {
+        setVerifyingPortal(null);
       }
     }
 
     if (checkAccess(portal)) {
       const launchUrl = getPortalLaunchUrl(portal);
       if (launchUrl) {
-        const separator = launchUrl.includes('?') ? '&' : '?';
-        const finalUrl = profile?.email
-          ? `${launchUrl}${separator}studentEmail=${encodeURIComponent(profile.email)}`
-          : launchUrl;
+        const finalUrl = appendStudentEmail(launchUrl, profile?.email);
         window.open(finalUrl, '_blank', 'noopener,noreferrer');
         return;
       }
@@ -199,21 +240,34 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
             ) : (
               portals.map((portal) => {
                 const hasAccess = checkAccess(portal);
+                const navDisabled = isPortalNavigationDisabled(portal);
 
                 return (
                   <div
                     key={portal.id || portal.title}
                     className={`portal-item-card glossy-card ${hasAccess ? 'portal-accessible' : 'portal-restricted'}`}
-                    onClick={() => handlePortalClick(portal)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handlePortalClick(portal);
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    title={hasAccess ? `Launch ${portal.title}` : `Locked: Not included in ${studentCourseType}`}
+                    style={navDisabled ? { cursor: 'default' } : undefined}
+                    onClick={navDisabled ? undefined : () => handlePortalClick(portal)}
+                    onKeyDown={
+                      navDisabled
+                        ? undefined
+                        : (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handlePortalClick(portal);
+                            }
+                          }
+                    }
+                    role={navDisabled ? undefined : 'button'}
+                    tabIndex={navDisabled ? -1 : 0}
+                    aria-disabled={navDisabled ? 'true' : undefined}
+                    title={
+                      navDisabled
+                        ? portal.title
+                        : hasAccess
+                          ? `Launch ${portal.title}`
+                          : `Locked: Not included in ${studentCourseType}`
+                    }
                   >
                     <div className="glossy-sheen-overlay" />
 
@@ -242,7 +296,11 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
                     <div className="portal-action-col">
                       {hasAccess ? (
                         <div className="portal-action-pill launch-pill">
-                          <span>Enter</span>
+                          <span>
+                            {verifyingPortal === (portal.id || (portal.iconKey || '').toLowerCase())
+                              ? 'Verifying IP...'
+                              : 'Enter'}
+                          </span>
                           <ExternalLink size={16} className="external-link-arrow" />
                         </div>
                       ) : (
@@ -326,7 +384,12 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
                 <div>
                   <h3 style={{ margin: 0, color: '#991b1b' }}>Access Restricted</h3>
                   <span className="dialog-sub-badge locked-sub-badge">
-                    <AlertTriangle size={13} /> Not in your course plan
+                    <AlertTriangle size={13} />{' '}
+                    {lockedModal.lockReason === 'IP_MISMATCH' || lockedModal.lockReason === 'IP_NOT_DETECTED' || lockedModal.lockReason === 'IP_NOT_REGISTERED'
+                      ? 'IP Verification Required'
+                      : lockedModal.lockReason === 'PENDING_APPROVAL'
+                        ? 'Registration Approval Pending'
+                        : 'Not in your course plan'}
                   </span>
                 </div>
               </div>
@@ -339,15 +402,30 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
               </button>
             </div>
 
-            <p className="dialog-desc" style={{ marginTop: '1rem' }}>
-              You are currently registered for <strong>{studentCourseType}</strong>, which does not include access to the <strong>{lockedModal.title}</strong>.
-            </p>
+            {lockedModal.lockMessage ? (
+              <>
+                <p className="dialog-desc" style={{ marginTop: '1rem' }}>
+                  {lockedModal.lockMessage}
+                </p>
+                <div className="dialog-meta-box locked-meta-box">
+                  <p><strong>Portal:</strong> <code>{lockedModal.title}</code></p>
+                  <p><strong>Registered IP:</strong> <code>{profile?.ipAddress || 'Not set'}</code></p>
+                  <p><strong>Requirement:</strong> Registration must be approved and your current network IP must match your registered IP.</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="dialog-desc" style={{ marginTop: '1rem' }}>
+                  You are currently registered for <strong>{studentCourseType}</strong>, which does not include access to the <strong>{lockedModal.title}</strong>.
+                </p>
 
-            <div className="dialog-meta-box locked-meta-box">
-              <p><strong>Required Course:</strong> <code>All three courses</code> or specific <code>{lockedModal.title}</code> module</p>
-              <p><strong>Current Plan:</strong> <code>{studentCourseType}</code></p>
-              <p><strong>To Unlock:</strong> Please contact the Stepway Trainings administrator to upgrade your registration to <em>All three courses</em>.</p>
-            </div>
+                <div className="dialog-meta-box locked-meta-box">
+                  <p><strong>Required Course:</strong> <code>All three courses</code> or specific <code>{lockedModal.title}</code> module</p>
+                  <p><strong>Current Plan:</strong> <code>{studentCourseType}</code></p>
+                  <p><strong>To Unlock:</strong> Please contact the Stepway Trainings administrator to upgrade your registration to <em>All three courses</em>.</p>
+                </div>
+              </>
+            )}
 
             <div className="dialog-actions">
               <button

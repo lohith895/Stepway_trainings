@@ -118,7 +118,7 @@ public class DatabaseInitializer {
                 DemoPortal.builder()
                         .title("GST demo portal")
                         .iconKey("gst")
-                        .url("http://localhost:5173/")
+                        .url("https://169.58.11.139/#home")
                         .description("Hands-on sandbox for GST returns and tax compliance simulation.")
                         .orderIndex(1)
                         .build(),
