@@ -503,6 +503,18 @@ public class AuthenticationController {
         return ResponseEntity.ok(Map.of("valid", true));
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, Object>> logout(@RequestBody(required = false) Map<String, String> body) {
+        String email = body != null ? body.get("email") : null;
+        if (email != null && !email.trim().isEmpty()) {
+            userRepository.findByEmailIgnoreCase(email.trim()).ifPresent(user -> {
+                user.setActiveSessionToken(null);
+                userRepository.save(user);
+            });
+        }
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
     @GetMapping("/verify-portal-access")
     public ResponseEntity<Map<String, Object>> verifyPortalAccess(
             @RequestParam String email,

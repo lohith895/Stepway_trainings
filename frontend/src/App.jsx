@@ -23,10 +23,41 @@ const AdminApprovalsScreen = lazy(() => import('./components/AdminApprovalsScree
 const AdminVerificationsScreen = lazy(() => import('./components/AdminVerificationsScreen'));
 const AccessStoppedScreen = lazy(() => import('./components/AccessStoppedScreen'));
 
+const SESSION_STORAGE_KEY = 'stepway_active_session';
+
+function loadInitialSession() {
+  try {
+    const navEntries = window.performance?.getEntriesByType?.('navigation');
+    const navType = navEntries && navEntries.length > 0 ? navEntries[0].type : '';
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    // Log out on explicit page refresh OR when redirected back to /login from an external portal
+    if (navType === 'reload' || window.location.pathname === '/login') {
+      if (raw && window.location.pathname === '/login') {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed?.email) {
+            axios.post(`${API_BASE}/auth/logout`, { email: parsed.email }).catch(() => {});
+          }
+        } catch {
+          // Ignore malformed storage
+        }
+      }
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 function App() {
   const navigate = useNavigate();
-  const [currentUser, setCurrentUser] = useState(null);
-  const [activeScreen, setActiveScreen] = useState('welcome');
+  const [currentUser, setCurrentUser] = useState(() => loadInitialSession());
+  const [activeScreen, setActiveScreen] = useState(() => {
+    const initial = loadInitialSession();
+    return initial?.role === 'ADMIN' ? 'approvals' : 'welcome';
+  });
   const [pendingDetails, setPendingDetails] = useState(null);
   const [profile, setProfile] = useState(null);
   const [sessionNotice, setSessionNotice] = useState('');
@@ -44,6 +75,7 @@ function App() {
   }, []);
 
   const revokeStudentSession = useCallback((noticeText) => {
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
     setCurrentUser(null);
     setProfile(null);
     setPendingDetails(null);
@@ -71,6 +103,10 @@ function App() {
       });
     };
 
+    verifySingleSession();
+    if (!profile) {
+      fetchProfile(currentUser.email);
+    }
     const intervalId = setInterval(verifySingleSession, 4000);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -191,6 +227,11 @@ function App() {
 
   const handleLoginSuccess = (authData) => {
     setSessionNotice('');
+    try {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(authData));
+    } catch {
+      // Ignore storage quota errors
+    }
     setCurrentUser(authData);
     if (authData.role === 'ADMIN') {
       setActiveScreen('approvals');
@@ -203,6 +244,11 @@ function App() {
   };
 
   const handleLogout = () => {
+    const emailToClear = currentUser?.email;
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    if (emailToClear) {
+      axios.post(`${API_BASE}/auth/logout`, { email: emailToClear }).catch(() => {});
+    }
     setCurrentUser(null);
     setActiveScreen('welcome');
     setProfile(null);

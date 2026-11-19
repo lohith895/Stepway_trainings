@@ -117,15 +117,6 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
     return portal?.url || GST_PORTAL_BASE;
   };
 
-  const appendStudentEmail = (baseUrl, email) => {
-    if (!email) return baseUrl;
-    const hashIndex = baseUrl.indexOf('#');
-    const urlWithoutHash = hashIndex >= 0 ? baseUrl.slice(0, hashIndex) : baseUrl;
-    const hashPart = hashIndex >= 0 ? baseUrl.slice(hashIndex) : '';
-    const separator = urlWithoutHash.includes('?') ? '&' : '?';
-    return `${urlWithoutHash}${separator}studentEmail=${encodeURIComponent(email)}${hashPart}`;
-  };
-
   const handlePortalClick = async (portal) => {
     if (isPortalNavigationDisabled(portal)) {
       return;
@@ -201,9 +192,8 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
     if (checkAccess(portal)) {
       const launchUrl = getPortalLaunchUrl(portal);
       if (launchUrl) {
-        const finalUrl = appendStudentEmail(launchUrl, profile?.email);
-        // Open in the same tab so refreshing/navigating clears the Stepway session
-        window.location.assign(finalUrl);
+        // Open in the same tab without exposing studentEmail in the URL
+        window.location.assign(launchUrl);
         return;
       }
       setActivePortalModal(portal);
