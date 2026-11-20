@@ -1,8 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, User, Edit3, LayoutGrid, LogOut, Home, Sparkles } from 'lucide-react';
 import StepwayLogo from './StepwayLogo';
+import NotificationBell from './NotificationBell';
 
-export default function PortalHeader({ profile, onNavigate, onLogout, centered = false, isStopped = false }) {
+export default function PortalHeader({
+  profile,
+  onNavigate,
+  onLogout,
+  centered = false,
+  isStopped = false,
+  notificationsProps = null
+}) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -63,8 +71,18 @@ export default function PortalHeader({ profile, onNavigate, onLogout, centered =
           </button>
         </div>
 
-        {/* Right: Refined Glossy Pill Profile Badge & Menu */}
-        <div className="profile-pill-wrapper" ref={dropdownRef}>
+        {/* Right: Notification Bell (Admin) + Profile Pill */}
+        <div className="header-right-cluster">
+          {profile?.role === 'ADMIN' && !isStopped && notificationsProps && (
+            <NotificationBell
+              notifications={notificationsProps.notifications}
+              unreadCount={notificationsProps.unreadCount}
+              onMarkRead={notificationsProps.onMarkRead}
+              onOpenEnquiries={() => onNavigate && onNavigate('enquiries')}
+            />
+          )}
+
+          <div className="profile-pill-wrapper" ref={dropdownRef}>
           <button
             type="button"
             className={`profile-pill-btn glossy-header-pill ${dropdownOpen ? 'menu-active' : ''}`}
@@ -139,6 +157,13 @@ export default function PortalHeader({ profile, onNavigate, onLogout, centered =
                       >
                         <Sparkles size={15} /> Application Verifications
                       </button>
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => { onNavigate('enquiries'); setDropdownOpen(false); }}
+                      >
+                        <Sparkles size={15} /> Enquired Students
+                      </button>
                     </>
                   )}
                   <div className="dropdown-divider" />
@@ -153,6 +178,7 @@ export default function PortalHeader({ profile, onNavigate, onLogout, centered =
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
     </header>

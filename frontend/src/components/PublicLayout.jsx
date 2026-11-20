@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { Briefcase, LogIn, Menu, X, ExternalLink } from 'lucide-react';
+import { Briefcase, LogIn, Menu, X, ExternalLink, MessageSquarePlus } from 'lucide-react';
 import StepwayLogo from './StepwayLogo';
+import EnquiryModal from './EnquiryModal';
 import { ACTION_LINKS, CONTACT_INFO } from '../config/siteConfig';
 
 const PAGE_LINKS = [
@@ -13,6 +14,7 @@ const PAGE_LINKS = [
 
 export default function PublicLayout({ title, description, children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -59,6 +61,15 @@ export default function PublicLayout({ title, description, children }) {
           </nav>
 
           <div className="sw-header-actions">
+            <button
+              type="button"
+              className="sw-btn-outline sw-action-btn sw-enquire-btn"
+              onClick={() => setEnquiryOpen(true)}
+            >
+              <MessageSquarePlus size={16} aria-hidden="true" />
+              <span>Enquire</span>
+            </button>
+
             {ACTION_LINKS.jobPortalUrl ? (
               <a
                 href={ACTION_LINKS.jobPortalUrl}
@@ -133,6 +144,18 @@ export default function PublicLayout({ title, description, children }) {
               ))}
             </ul>
             <div className="sw-mobile-actions">
+              <button
+                type="button"
+                className="sw-btn-outline sw-action-btn sw-full-width sw-enquire-btn"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setEnquiryOpen(true);
+                }}
+              >
+                <MessageSquarePlus size={16} aria-hidden="true" />
+                <span>Enquire</span>
+              </button>
+
               {ACTION_LINKS.jobPortalUrl ? (
                 <a
                   href={ACTION_LINKS.jobPortalUrl}
@@ -199,6 +222,8 @@ export default function PublicLayout({ title, description, children }) {
           </div>
         </div>
       </footer>
+
+      <EnquiryModal isOpen={enquiryOpen} onClose={() => setEnquiryOpen(false)} />
     </div>
   );
 }

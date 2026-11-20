@@ -107,15 +107,15 @@ public class AuthenticationController {
             }
         }
 
-        // Check if user is approved and has portal access switched ON (Admins always
-        // have access)
+        // Check if user is allowed to login:
+        // Admin always allowed.
+        // Student is allowed to login once payment has been verified (user.isApproved() && user.getPaymentVerified()).
         boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
-        boolean hasAccess = isAdmin || (user.isApproved() && Boolean.TRUE.equals(user.getPortalAccessEnabled()));
-        boolean isDisabled = !isAdmin && ("ACCESS_DISABLED".equalsIgnoreCase(user.getStatus())
-                || (user.isApproved() && !Boolean.TRUE.equals(user.getPortalAccessEnabled())));
+        boolean isPaymentVerified = Boolean.TRUE.equals(user.getPaymentVerified());
+        boolean canLogin = isAdmin || (user.isApproved() && isPaymentVerified);
 
-        // If not approved and not explicitly stopped, keep under review blocked
-        if (!hasAccess && !isDisabled) {
+        // If payment not verified and not admin, keep under review blocked
+        if (!canLogin) {
             log.warn("Blocked login attempt for under-review email: {}", user.getEmail());
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(LoginResponse.builder()
                     .success(false)
@@ -124,6 +124,8 @@ public class AuthenticationController {
                     .email(user.getEmail())
                     .courseType(user.getCourseType())
                     .ipAddress(user.getIpAddress())
+                    .portalAccessEnabled(false)
+                    .paymentVerified(false)
                     .message("Your details are under review. Please contact admin for approval.")
                     .build());
         }
@@ -154,13 +156,12 @@ public class AuthenticationController {
             accessiblePortals = StudentProfile.computeAccessiblePortals(courseType);
         }
 
-        String effectiveStatus = isDisabled ? "ACCESS_DISABLED" : "APPROVED";
+        boolean portalAccess = isAdmin || Boolean.TRUE.equals(user.getPortalAccessEnabled());
+        String effectiveStatus = "APPROVED";
 
         return ResponseEntity.ok(LoginResponse.builder()
                 .success(true)
-                .message(isDisabled
-                        ? "Your Portal Access has been Stopped. Contact admin for further updates"
-                        : "Login successful! Welcome back, " + user.getName())
+                .message("Login successful! Welcome back, " + user.getName())
                 .token(token)
                 .name(user.getName())
                 .email(user.getEmail())
@@ -170,6 +171,8 @@ public class AuthenticationController {
                 .courseType(courseType)
                 .accessiblePortals(accessiblePortals)
                 .ipAddress(user.getIpAddress())
+                .portalAccessEnabled(portalAccess)
+                .paymentVerified(isPaymentVerified)
                 .build());
     }
 
@@ -197,14 +200,20 @@ public class AuthenticationController {
                 isEmpty(request.getAddress()) ||
                 isEmpty(request.getPincode()) ||
                 isEmpty(request.getCity()) ||
-                isEmpty(request.getState()) ||
                 isEmpty(finalIp) ||
                 isEmpty(request.getPassword()) ||
                 isEmpty(request.getConfirmPassword())) {
             return ResponseEntity.badRequest().body(LoginResponse.builder()
                     .success(false)
                     .message(
-                            "All fields are mandatory: Full Name, Email, Phone number, Address, Pincode, City, State, IP address, Password, Confirm password.")
+                            "All mandatory admission fields must be provided: Full Name, Email, Mobile number, Address, Pincode, City, IP address, Password, Confirm password.")
+                    .build());
+        }
+
+        if (!Boolean.TRUE.equals(request.getTermsAccepted())) {
+            return ResponseEntity.badRequest().body(LoginResponse.builder()
+                    .success(false)
+                    .message("You must agree to the Terms & Conditions to submit your admission form.")
                     .build());
         }
 
@@ -239,6 +248,14 @@ public class AuthenticationController {
         String courseType = "";
         List<String> accessiblePortals = List.of();
 
+        long profileCount = profileRepository.count();
+        String formNo = !isEmpty(request.getFormNo())
+                ? request.getFormNo().trim()
+                : "STEP-2.0";
+        String regDate = !isEmpty(request.getRegistrationDate())
+                ? request.getRegistrationDate().trim()
+                : java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
         // 1. Create User with PENDING_APPROVAL status
         User newUser = User.builder()
                 .name(request.getName().trim())
@@ -249,7 +266,7 @@ public class AuthenticationController {
                 .address(request.getAddress().trim())
                 .pincode(request.getPincode().trim())
                 .city(request.getCity().trim())
-                .state(request.getState().trim())
+                .state(strOr(request.getState(), ""))
                 .ipAddress(finalIp)
                 .courseType(courseType)
                 .accessiblePortals(accessiblePortals)
@@ -259,6 +276,19 @@ public class AuthenticationController {
                 .amountPaid(0.0)
                 .portalAccessEnabled(false)
                 .createdAt(now)
+                .formNo(formNo)
+                .registrationDate(regDate)
+                .parentName(strOr(request.getParentName(), ""))
+                .parentPhone(strOr(request.getParentPhone(), ""))
+                .dob(strOr(request.getDob(), ""))
+                .nationality(strOr(request.getNationality(), "Indian"))
+                .qualification(strOr(request.getQualification(), ""))
+                .gender(strOr(request.getGender(), "Male"))
+                .aadhaarNo(strOr(request.getAadhaarNo(), ""))
+                .maritalStatus(strOr(request.getMaritalStatus(), "Single"))
+                .timeSlot(strOr(request.getTimeSlot(), ""))
+                .studentSignature(strOr(request.getStudentSignature(), ""))
+                .termsAccepted(Boolean.TRUE.equals(request.getTermsAccepted()))
                 .build();
         newUser.setPendingApprovalPassword(request.getPassword());
         newUser.recordIpChange(finalIp, "REGISTRATION");
@@ -267,7 +297,6 @@ public class AuthenticationController {
 
         // 2. Create Student Profile with Under Review status
         String initials = extractStudentInitials(request.getName().trim());
-        long profileCount = profileRepository.count();
         String trainingId = String.format("ST-2026-%03d", (int) (profileCount + 15));
 
         StudentProfile newProfile = StudentProfile.builder()
@@ -287,9 +316,22 @@ public class AuthenticationController {
                 .address(request.getAddress().trim())
                 .pincode(request.getPincode().trim())
                 .city(request.getCity().trim())
-                .state(request.getState().trim())
+                .state(strOr(request.getState(), ""))
                 .avatarInitials(initials)
                 .updatedAt(now)
+                .formNo(formNo)
+                .registrationDate(regDate)
+                .parentName(strOr(request.getParentName(), ""))
+                .parentPhone(strOr(request.getParentPhone(), ""))
+                .dob(strOr(request.getDob(), ""))
+                .nationality(strOr(request.getNationality(), "Indian"))
+                .qualification(strOr(request.getQualification(), ""))
+                .gender(strOr(request.getGender(), "Male"))
+                .aadhaarNo(strOr(request.getAadhaarNo(), ""))
+                .maritalStatus(strOr(request.getMaritalStatus(), "Single"))
+                .timeSlot(strOr(request.getTimeSlot(), ""))
+                .studentSignature(strOr(request.getStudentSignature(), ""))
+                .termsAccepted(Boolean.TRUE.equals(request.getTermsAccepted()))
                 .build();
         newProfile.recordIpChange(finalIp, "REGISTRATION");
 
@@ -322,8 +364,9 @@ public class AuthenticationController {
 
         User user = userOpt.get();
         boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
-        boolean isApproved = isAdmin
-                || (user.isApproved() && Boolean.TRUE.equals(user.getPortalAccessEnabled()));
+        boolean isPaymentVerified = Boolean.TRUE.equals(user.getPaymentVerified());
+        boolean isApproved = isAdmin || (user.isApproved() && isPaymentVerified);
+        boolean portalAccess = isAdmin || Boolean.TRUE.equals(user.getPortalAccessEnabled());
         String courseType = user.getCourseType() != null
                 ? user.getCourseType()
                 : (isAdmin ? "All three courses" : "");
@@ -336,8 +379,8 @@ public class AuthenticationController {
                 "name", user.getName(),
                 "status", isApproved ? "APPROVED" : (user.getStatus() != null ? user.getStatus() : "PENDING_APPROVAL"),
                 "isApproved", isApproved,
-                "portalAccessEnabled", isApproved,
-                "paymentVerified", Boolean.TRUE.equals(user.getPaymentVerified()),
+                "portalAccessEnabled", portalAccess,
+                "paymentVerified", isPaymentVerified,
                 "amountPaid", user.getAmountPaid() != null ? user.getAmountPaid() : 0.0,
                 "courseType", courseType,
                 "accessiblePortals", accessiblePortals));
@@ -547,23 +590,22 @@ public class AuthenticationController {
         }
         boolean isAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
 
-        // 1. Check if portal access is stopped by admin
-        boolean isDisabled = !isAdmin && ("ACCESS_DISABLED".equalsIgnoreCase(user.getStatus())
-                || (user.isApproved() && !Boolean.TRUE.equals(user.getPortalAccessEnabled())));
-
-        if (isDisabled) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                    "valid", false,
-                    "reason", "PORTAL_ACCESS_STOPPED",
-                    "message", "Your Portal Access has been Stopped. Contact admin for further updates"));
-        }
-
-        // 2. Check if approved
-        if (!isAdmin && !user.isApproved()) {
+        // 1. Check if approved & payment verified
+        boolean isPaymentVerified = Boolean.TRUE.equals(user.getPaymentVerified());
+        if (!isAdmin && (!user.isApproved() || !isPaymentVerified)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "valid", false,
                     "reason", "PENDING_APPROVAL",
-                    "message", "Account approval is pending. Contact admin."));
+                    "message", "Account approval and payment verification is pending. Contact admin."));
+        }
+
+        // 2. Check portal access switch (Admin controls portal access switch)
+        boolean hasPortalAccess = isAdmin || Boolean.TRUE.equals(user.getPortalAccessEnabled());
+        if (!hasPortalAccess) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "valid", false,
+                    "reason", "PORTAL_NOT_ENABLED",
+                    "message", "Our portal has not been enabled"));
         }
 
         // 3. Check accessible portal enrollment
@@ -618,14 +660,16 @@ public class AuthenticationController {
             }
         }
 
-        return ResponseEntity.ok(Map.of(
-                "valid", true,
-                "email", user.getEmail(),
-                "name", user.getName(),
-                "portal", portalKey,
-                "currentIp", user.getIpAddress() != null ? user.getIpAddress() : incomingIp,
-                "portalAccessEnabled", true,
-                "courseType", user.getCourseType() != null ? user.getCourseType() : "All three courses"));
+        Map<String, Object> responseData = new HashMap<>();
+        responseData.put("valid", true);
+        responseData.put("email", user.getEmail() != null ? user.getEmail() : "");
+        responseData.put("name", user.getName() != null ? user.getName() : "");
+        responseData.put("portal", portalKey);
+        responseData.put("currentIp", user.getIpAddress() != null ? user.getIpAddress() : (incomingIp != null ? incomingIp : ""));
+        responseData.put("portalAccessEnabled", true);
+        responseData.put("courseType", user.getCourseType() != null ? user.getCourseType() : "All three courses");
+
+        return ResponseEntity.ok(responseData);
     }
 
     @GetMapping("/ip-history")
@@ -694,6 +738,10 @@ public class AuthenticationController {
 
     public static boolean isLoopbackOrEmpty(String ip) {
         return ip == null || ip.isBlank() || "127.0.0.1".equals(ip) || "localhost".equalsIgnoreCase(ip);
+    }
+
+    private static String strOr(String s, String def) {
+        return s != null && !s.isBlank() ? s.trim() : def;
     }
 
     private boolean isEmpty(String s) {

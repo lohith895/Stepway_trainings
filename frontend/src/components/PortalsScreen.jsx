@@ -123,6 +123,16 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
     }
     const portalKey = (portal?.iconKey || '').toLowerCase();
 
+    // Whenever portal access is offed, do not allow to access the portals and show message
+    if (profile?.role !== 'ADMIN' && (!profile?.portalAccessEnabled || profile?.portalAccessEnabled === false)) {
+      setLockedModal({
+        ...portal,
+        lockReason: 'PORTAL_NOT_ENABLED',
+        lockMessage: 'Our portal has not been enabled'
+      });
+      return;
+    }
+
     // Verify registration approval & live IP match against Stepway single source of truth
     if (profile?.role !== 'ADMIN' && profile?.email) {
       setVerifyingPortal(portal.id || portalKey);
@@ -143,10 +153,14 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
         );
         if (!res.data?.valid) {
           const reason = res.data?.reason;
-          if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
-            onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
-          } else if (reason === 'SESSION_REPLACED' && onAccessRevoked) {
+          if (reason === 'SESSION_REPLACED' && onAccessRevoked) {
             onAccessRevoked('You have been logged out ');
+          } else if (reason === 'PORTAL_NOT_ENABLED' || reason === 'PORTAL_ACCESS_STOPPED') {
+            setLockedModal({
+              ...portal,
+              lockReason: 'PORTAL_NOT_ENABLED',
+              lockMessage: 'Our portal has not been enabled'
+            });
           } else {
             setLockedModal({
               ...portal,
@@ -166,8 +180,12 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
         }
         if (err.response?.status === 403) {
           const reason = err.response?.data?.reason;
-          if (reason === 'PORTAL_ACCESS_STOPPED' && onAccessRevoked) {
-            onAccessRevoked('Your Portal Access has been Stopped. Contact admin for further updates');
+          if (reason === 'PORTAL_NOT_ENABLED' || reason === 'PORTAL_ACCESS_STOPPED') {
+            setLockedModal({
+              ...portal,
+              lockReason: 'PORTAL_NOT_ENABLED',
+              lockMessage: 'Our portal has not been enabled'
+            });
           } else {
             setLockedModal({
               ...portal,
@@ -236,6 +254,31 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
             )}
           </div>
 
+          {/* Pending Portal Access Notice Banner */}
+          {!profile?.portalAccessEnabled && profile?.role !== 'ADMIN' && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              padding: '1rem 1.25rem',
+              background: '#fef2f2',
+              border: '1.5px solid #ef4444',
+              borderRadius: '10px',
+              marginBottom: '1.5rem',
+              color: '#991b1b'
+            }}>
+              <AlertTriangle size={24} style={{ flexShrink: 0, color: '#dc2626' }} />
+              <div>
+                <strong style={{ fontSize: '1rem', display: 'block', marginBottom: '2px', color: '#b91c1c' }}>
+                  Our portal has not been enabled
+                </strong>
+                <span style={{ fontSize: '0.85rem', color: '#7f1d1d' }}>
+                  Simulation portal access is currently turned off by the administration. You can browse your dashboard and course details as usual. Please contact your administrator to enable portal access.
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Dynamic Portals List */}
           <div className="portals-card-list">
             {loading ? (
@@ -290,7 +333,7 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
                           </span>
                         ) : (
                           <span className="portal-status-tag access-locked">
-                            <Lock size={13} /> Locked (Not Enrolled)
+                            <Lock size={13} /> Locked
                           </span>
                         )}
                       </div>
@@ -388,14 +431,20 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
                   <Lock size={24} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, color: '#991b1b' }}>Access Restricted</h3>
+                  <h3 style={{ margin: 0, color: '#991b1b' }}>
+                    {lockedModal.lockReason === 'PORTAL_NOT_ENABLED'
+                      ? 'Our portal has not been enabled'
+                      : 'Access Restricted'}
+                  </h3>
                   <span className="dialog-sub-badge locked-sub-badge">
                     <AlertTriangle size={13} />{' '}
-                    {lockedModal.lockReason === 'IP_MISMATCH' || lockedModal.lockReason === 'IP_NOT_DETECTED' || lockedModal.lockReason === 'IP_NOT_REGISTERED'
-                      ? 'IP Verification Required'
-                      : lockedModal.lockReason === 'PENDING_APPROVAL'
-                        ? 'Registration Approval Pending'
-                        : 'Not in your course plan'}
+                    {lockedModal.lockReason === 'PORTAL_NOT_ENABLED'
+                      ? 'Portal Access Disabled'
+                      : lockedModal.lockReason === 'IP_MISMATCH' || lockedModal.lockReason === 'IP_NOT_DETECTED' || lockedModal.lockReason === 'IP_NOT_REGISTERED'
+                        ? 'IP Verification Required'
+                        : lockedModal.lockReason === 'PENDING_APPROVAL'
+                          ? 'Registration Approval Pending'
+                          : 'Not in your course plan'}
                   </span>
                 </div>
               </div>
@@ -408,7 +457,37 @@ export default function PortalsScreen({ profile, onNavigate, onLogout, onAccessR
               </button>
             </div>
 
-            {lockedModal.lockMessage ? (
+            {lockedModal.lockReason === 'PORTAL_NOT_ENABLED' ? (
+              <div style={{ padding: '0.5rem 0' }}>
+                <div style={{
+                  background: '#fef2f2',
+                  border: '1.5px solid #ef4444',
+                  borderRadius: '10px',
+                  padding: '1.25rem',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  marginBottom: '1.25rem'
+                }}>
+                  <AlertTriangle size={24} style={{ color: '#dc2626', flexShrink: 0, marginTop: '2px' }} />
+                  <div>
+                    <h4 style={{ margin: '0 0 6px 0', color: '#991b1b', fontSize: '1.1rem', fontWeight: 700 }}>
+                      Our portal has not been enabled
+                    </h4>
+                    <p style={{ margin: 0, color: '#7f1d1d', fontSize: '0.92rem', lineHeight: 1.5 }}>
+                      Access to <strong>{lockedModal.title || 'the GST portal'}</strong> is currently turned off by the administration. You can continue browsing your dashboard and account details as usual. Please contact your administrator to enable portal access.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="dialog-meta-box locked-meta-box">
+                  <p><strong>Portal:</strong> <code>{lockedModal.title || 'GST Portal'}</code></p>
+                  <p><strong>Access Status:</strong> <span style={{ color: '#dc2626', fontWeight: 600 }}>Disabled by Admin</span></p>
+                  <p><strong>Dashboard Status:</strong> <span style={{ color: '#16a34a', fontWeight: 600 }}>Active (Login &amp; Profile Enabled)</span></p>
+                  <p><strong>Instruction:</strong> When administrator enables portal access, you will be able to launch this simulation portal immediately.</p>
+                </div>
+              </div>
+            ) : lockedModal.lockMessage ? (
               <>
                 <p className="dialog-desc" style={{ marginTop: '1rem' }}>
                   {lockedModal.lockMessage}

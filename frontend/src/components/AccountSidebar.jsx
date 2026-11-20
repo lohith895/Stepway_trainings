@@ -1,11 +1,17 @@
 import React from 'react';
-import { User, LayoutGrid, UserCheck, FileCheck2 } from 'lucide-react';
+import { User, LayoutGrid, UserCheck, FileCheck2, Users } from 'lucide-react';
 
-export default function AccountSidebar({ activeTab = 'account', onNavigate, isAdmin = false }) {
+export default function AccountSidebar({
+  activeTab = 'account',
+  onNavigate,
+  isAdmin = false,
+  enquiryBadgeCount = 0
+}) {
   const isAccountActive = activeTab === 'account' || activeTab === 'edit-profile';
   const isPortalsActive = activeTab === 'portals';
   const isApprovalsActive = activeTab === 'approvals';
   const isVerificationsActive = activeTab === 'verifications';
+  const isEnquiriesActive = activeTab === 'enquiries';
 
   return (
     <aside className="account-sidebar">
@@ -62,6 +68,24 @@ export default function AccountSidebar({ activeTab = 'account', onNavigate, isAd
                 <span>GST</span>
                 <span>Verifications</span>
               </div>
+            </button>
+
+            <button
+              type="button"
+              className={`sidebar-nav-item ${isEnquiriesActive ? 'active' : ''}`}
+              onClick={() => onNavigate('enquiries')}
+              title="Enquired Students"
+            >
+              <Users size={22} className="sidebar-icon" strokeWidth={2} />
+              <div className="sidebar-label-multiline">
+                <span>Enquired</span>
+                <span>Students</span>
+              </div>
+              {enquiryBadgeCount > 0 && (
+                <span className="sidebar-badge" aria-label={`${enquiryBadgeCount} pending enquiries`}>
+                  {enquiryBadgeCount > 99 ? '99+' : enquiryBadgeCount}
+                </span>
+              )}
             </button>
           </>
         )}

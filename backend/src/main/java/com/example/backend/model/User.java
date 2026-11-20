@@ -36,6 +36,21 @@ public class User {
     private String activeSessionToken;
     private LocalDateTime createdAt;
 
+    // Stepway Trainings Admission Form fields
+    private String formNo;
+    private String registrationDate;
+    private String parentName;
+    private String parentPhone;
+    private String dob;
+    private String nationality = "Indian";
+    private String qualification;
+    private String gender;
+    private String aadhaarNo;
+    private String maritalStatus;
+    private String timeSlot;
+    private String studentSignature;
+    private Boolean termsAccepted = false;
+
     public User() {
     }
 
@@ -62,7 +77,7 @@ public class User {
         this.isApproved = isApproved;
         this.paymentVerified = paymentVerified != null ? paymentVerified : false;
         this.amountPaid = amountPaid != null ? amountPaid : 0.0;
-        this.portalAccessEnabled = portalAccessEnabled != null ? portalAccessEnabled : isApproved;
+        this.portalAccessEnabled = portalAccessEnabled != null ? portalAccessEnabled : false;
         this.createdAt = createdAt;
     }
 
@@ -91,6 +106,20 @@ public class User {
         private Boolean portalAccessEnabled = false;
         private LocalDateTime createdAt;
 
+        private String formNo;
+        private String registrationDate;
+        private String parentName;
+        private String parentPhone;
+        private String dob;
+        private String nationality = "Indian";
+        private String qualification;
+        private String gender;
+        private String aadhaarNo;
+        private String maritalStatus;
+        private String timeSlot;
+        private String studentSignature;
+        private Boolean termsAccepted = false;
+
         public Builder id(String id) { this.id = id; return this; }
         public Builder name(String name) { this.name = name; return this; }
         public Builder email(String email) { this.email = email; return this; }
@@ -111,11 +140,39 @@ public class User {
         public Builder portalAccessEnabled(Boolean portalAccessEnabled) { this.portalAccessEnabled = portalAccessEnabled; return this; }
         public Builder createdAt(LocalDateTime createdAt) { this.createdAt = createdAt; return this; }
 
+        public Builder formNo(String formNo) { this.formNo = formNo; return this; }
+        public Builder registrationDate(String registrationDate) { this.registrationDate = registrationDate; return this; }
+        public Builder parentName(String parentName) { this.parentName = parentName; return this; }
+        public Builder parentPhone(String parentPhone) { this.parentPhone = parentPhone; return this; }
+        public Builder dob(String dob) { this.dob = dob; return this; }
+        public Builder nationality(String nationality) { this.nationality = nationality; return this; }
+        public Builder qualification(String qualification) { this.qualification = qualification; return this; }
+        public Builder gender(String gender) { this.gender = gender; return this; }
+        public Builder aadhaarNo(String aadhaarNo) { this.aadhaarNo = aadhaarNo; return this; }
+        public Builder maritalStatus(String maritalStatus) { this.maritalStatus = maritalStatus; return this; }
+        public Builder timeSlot(String timeSlot) { this.timeSlot = timeSlot; return this; }
+        public Builder studentSignature(String studentSignature) { this.studentSignature = studentSignature; return this; }
+        public Builder termsAccepted(Boolean termsAccepted) { this.termsAccepted = termsAccepted; return this; }
+
         public User build() {
             List<String> portals = accessiblePortals != null ? accessiblePortals : StudentProfile.computeAccessiblePortals(courseType);
-            return new User(id, name, email, password, role, phone, address, pincode, city, state,
+            User user = new User(id, name, email, password, role, phone, address, pincode, city, state,
                     ipAddress, courseType, portals, status, isApproved, paymentVerified, amountPaid,
                     portalAccessEnabled, createdAt);
+            user.setFormNo(formNo);
+            user.setRegistrationDate(registrationDate);
+            user.setParentName(parentName);
+            user.setParentPhone(parentPhone);
+            user.setDob(dob);
+            user.setNationality(nationality);
+            user.setQualification(qualification);
+            user.setGender(gender);
+            user.setAadhaarNo(aadhaarNo);
+            user.setMaritalStatus(maritalStatus);
+            user.setTimeSlot(timeSlot);
+            user.setStudentSignature(studentSignature);
+            user.setTermsAccepted(termsAccepted);
+            return user;
         }
     }
 
@@ -197,7 +254,7 @@ public class User {
     public void setAmountPaid(Double amountPaid) { this.amountPaid = amountPaid; }
 
     public Boolean getPortalAccessEnabled() {
-        return portalAccessEnabled != null ? portalAccessEnabled : isApproved;
+        return portalAccessEnabled != null ? portalAccessEnabled : false;
     }
     public void setPortalAccessEnabled(Boolean portalAccessEnabled) { this.portalAccessEnabled = portalAccessEnabled; }
 
@@ -219,4 +276,43 @@ public class User {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public String getFormNo() { return formNo; }
+    public void setFormNo(String formNo) { this.formNo = formNo; }
+
+    public String getRegistrationDate() { return registrationDate; }
+    public void setRegistrationDate(String registrationDate) { this.registrationDate = registrationDate; }
+
+    public String getParentName() { return parentName; }
+    public void setParentName(String parentName) { this.parentName = parentName; }
+
+    public String getParentPhone() { return parentPhone; }
+    public void setParentPhone(String parentPhone) { this.parentPhone = parentPhone; }
+
+    public String getDob() { return dob; }
+    public void setDob(String dob) { this.dob = dob; }
+
+    public String getNationality() { return nationality != null ? nationality : "Indian"; }
+    public void setNationality(String nationality) { this.nationality = nationality; }
+
+    public String getQualification() { return qualification; }
+    public void setQualification(String qualification) { this.qualification = qualification; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public String getAadhaarNo() { return aadhaarNo; }
+    public void setAadhaarNo(String aadhaarNo) { this.aadhaarNo = aadhaarNo; }
+
+    public String getMaritalStatus() { return maritalStatus; }
+    public void setMaritalStatus(String maritalStatus) { this.maritalStatus = maritalStatus; }
+
+    public String getTimeSlot() { return timeSlot; }
+    public void setTimeSlot(String timeSlot) { this.timeSlot = timeSlot; }
+
+    public String getStudentSignature() { return studentSignature; }
+    public void setStudentSignature(String studentSignature) { this.studentSignature = studentSignature; }
+
+    public Boolean getTermsAccepted() { return termsAccepted != null ? termsAccepted : false; }
+    public void setTermsAccepted(Boolean termsAccepted) { this.termsAccepted = termsAccepted; }
 }

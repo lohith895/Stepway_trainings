@@ -11,7 +11,22 @@ public class RegistrationRequest {
     private String ipAddress;
     private String password;
     private String confirmPassword;
-    private String courseType = "All three courses"; // "All three courses", "GST", "Income Tax", "E-way bill"
+    private String courseType = "All three courses";
+
+    // Stepway Trainings Admission Form fields
+    private String formNo;
+    private String registrationDate;
+    private String parentName;
+    private String parentPhone;
+    private String dob;
+    private String nationality = "Indian";
+    private String qualification;
+    private String gender;
+    private String aadhaarNo;
+    private String maritalStatus;
+    private String timeSlot;
+    private String studentSignature;
+    private Boolean termsAccepted = false;
 
     public RegistrationRequest() {
     }
@@ -64,4 +79,43 @@ public class RegistrationRequest {
 
     public String getCourseType() { return courseType; }
     public void setCourseType(String courseType) { this.courseType = courseType; }
+
+    public String getFormNo() { return formNo; }
+    public void setFormNo(String formNo) { this.formNo = formNo; }
+
+    public String getRegistrationDate() { return registrationDate; }
+    public void setRegistrationDate(String registrationDate) { this.registrationDate = registrationDate; }
+
+    public String getParentName() { return parentName; }
+    public void setParentName(String parentName) { this.parentName = parentName; }
+
+    public String getParentPhone() { return parentPhone; }
+    public void setParentPhone(String parentPhone) { this.parentPhone = parentPhone; }
+
+    public String getDob() { return dob; }
+    public void setDob(String dob) { this.dob = dob; }
+
+    public String getNationality() { return nationality; }
+    public void setNationality(String nationality) { this.nationality = nationality; }
+
+    public String getQualification() { return qualification; }
+    public void setQualification(String qualification) { this.qualification = qualification; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public String getAadhaarNo() { return aadhaarNo; }
+    public void setAadhaarNo(String aadhaarNo) { this.aadhaarNo = aadhaarNo; }
+
+    public String getMaritalStatus() { return maritalStatus; }
+    public void setMaritalStatus(String maritalStatus) { this.maritalStatus = maritalStatus; }
+
+    public String getTimeSlot() { return timeSlot; }
+    public void setTimeSlot(String timeSlot) { this.timeSlot = timeSlot; }
+
+    public String getStudentSignature() { return studentSignature; }
+    public void setStudentSignature(String studentSignature) { this.studentSignature = studentSignature; }
+
+    public Boolean getTermsAccepted() { return termsAccepted; }
+    public void setTermsAccepted(Boolean termsAccepted) { this.termsAccepted = termsAccepted; }
 }

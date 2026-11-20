@@ -1,10 +1,21 @@
-import React from 'react';
-import { User, LayoutGrid, ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { User, LayoutGrid, ArrowRight, Lock, AlertTriangle } from 'lucide-react';
 import PortalHeader from './PortalHeader';
 import AccountSidebar from './AccountSidebar';
 
 export default function WelcomeScreen({ profile, onNavigate, onLogout }) {
   const firstName = profile?.name ? profile.name.split(' ').pop() : 'Lohith';
+  const [showPortalDisabledModal, setShowPortalDisabledModal] = useState(false);
+  const isPortalOff = profile?.role !== 'ADMIN' && (!profile?.portalAccessEnabled || profile?.portalAccessEnabled === false);
+
+  const handlePortalAction = (e) => {
+    if (e) e.stopPropagation();
+    if (isPortalOff) {
+      setShowPortalDisabledModal(true);
+    } else {
+      onNavigate('portals');
+    }
+  };
 
   return (
     <div className="portal-screen-container">
@@ -77,7 +88,7 @@ export default function WelcomeScreen({ profile, onNavigate, onLogout }) {
             </div>
 
             {/* Portals Card */}
-            <div className="welcome-card glossy-card" onClick={() => onNavigate('portals')}>
+            <div className="welcome-card glossy-card" onClick={handlePortalAction}>
               <div className="glossy-sheen-overlay" />
               <div className="welcome-card-header">
                 <div className="welcome-card-icon-wrap">
@@ -85,8 +96,12 @@ export default function WelcomeScreen({ profile, onNavigate, onLogout }) {
                 </div>
                 <div className="welcome-card-header-text">
                   <h3>Simulation Portals</h3>
-                  <span className="welcome-badge badge-portals">
-                    {profile?.courseType ? (profile.courseType.includes('All') ? '3 Portals Active' : `${profile.courseType} Active`) : '3 Portals Active'}
+                  <span className={`welcome-badge ${isPortalOff ? 'badge-locked' : 'badge-portals'}`}>
+                    {isPortalOff
+                      ? 'Access Not Enabled'
+                      : profile?.courseType
+                        ? (profile.courseType.includes('All') ? '3 Portals Active' : `${profile.courseType} Active`)
+                        : '3 Portals Active'}
                   </span>
                 </div>
               </div>
@@ -96,26 +111,122 @@ export default function WelcomeScreen({ profile, onNavigate, onLogout }) {
               </p>
 
               <div className="portals-preview-chips">
-                <span className="portal-pill-chip">GST Portal</span>
-                <span className="portal-pill-chip">Income Tax</span>
-                <span className="portal-pill-chip">E-way Bill</span>
+                <span
+                  className="portal-pill-chip"
+                  onClick={handlePortalAction}
+                  style={{ cursor: 'pointer' }}
+                  title={isPortalOff ? 'Our portal has not been enabled' : 'GST Portal'}
+                >
+                  GST Portal
+                </span>
+                <span
+                  className="portal-pill-chip"
+                  onClick={handlePortalAction}
+                  style={{ cursor: 'pointer' }}
+                  title={isPortalOff ? 'Our portal has not been enabled' : 'Income Tax'}
+                >
+                  Income Tax
+                </span>
+                <span
+                  className="portal-pill-chip"
+                  onClick={handlePortalAction}
+                  style={{ cursor: 'pointer' }}
+                  title={isPortalOff ? 'Our portal has not been enabled' : 'E-way Bill'}
+                >
+                  E-way Bill
+                </span>
               </div>
 
               <button
                 type="button"
                 className="btn-welcome-cta"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onNavigate('portals');
-                }}
+                onClick={handlePortalAction}
               >
-                <span>Explore Portals</span>
+                <span>{isPortalOff ? 'Check Portal Access' : 'Explore Portals'}</span>
                 <ArrowRight size={16} />
               </button>
             </div>
           </div>
         </main>
       </div>
+
+      {/* Modal: Our portal has not been enabled */}
+      {showPortalDisabledModal && (
+        <div className="portal-launch-backdrop" onClick={() => setShowPortalDisabledModal(false)}>
+          <div className="portal-launch-dialog locked-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-header locked-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div className="locked-dialog-icon">
+                  <Lock size={24} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, color: '#991b1b' }}>Our portal has not been enabled</h3>
+                  <span className="dialog-sub-badge locked-sub-badge">
+                    <AlertTriangle size={13} /> Portal Access Disabled
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="dialog-close-btn"
+                onClick={() => setShowPortalDisabledModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: '0.75rem 0' }}>
+              <div style={{
+                background: '#fef2f2',
+                border: '1.5px solid #ef4444',
+                borderRadius: '10px',
+                padding: '1.25rem',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+                marginBottom: '1.25rem'
+              }}>
+                <AlertTriangle size={26} style={{ color: '#dc2626', flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <h4 style={{ margin: '0 0 6px 0', color: '#991b1b', fontSize: '1.15rem', fontWeight: 700 }}>
+                    Our portal has not been enabled
+                  </h4>
+                  <p style={{ margin: 0, color: '#7f1d1d', fontSize: '0.92rem', lineHeight: 1.5 }}>
+                    Access to the <strong>GST portal</strong> is currently turned off by the administration. You can continue using your dashboard, profile, and account details as usual. Please contact your administrator to enable portal access.
+                  </p>
+                </div>
+              </div>
+
+              <div className="dialog-meta-box locked-meta-box">
+                <p><strong>Portal:</strong> <code>GST Portal</code></p>
+                <p><strong>Access Status:</strong> <span style={{ color: '#dc2626', fontWeight: 600 }}>Disabled by Admin</span></p>
+                <p><strong>Dashboard Status:</strong> <span style={{ color: '#16a34a', fontWeight: 600 }}>Active (Login &amp; Profile Enabled)</span></p>
+                <p><strong>Instruction:</strong> When the administrator enables portal access, you will be able to launch the simulation portals immediately.</p>
+              </div>
+            </div>
+
+            <div className="dialog-actions">
+              <button
+                type="button"
+                className="btn-dialog-secondary"
+                onClick={() => setShowPortalDisabledModal(false)}
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                className="btn-dialog-primary"
+                onClick={() => {
+                  setShowPortalDisabledModal(false);
+                  onNavigate('portals');
+                }}
+              >
+                View Portals Screen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

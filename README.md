@@ -68,3 +68,35 @@ Acceptance emails are sent when an admin switches **Portal Access ON** for a stu
 4. For students approved before mail was set up, click **Resend Mail** on their card.
 
 > Settings saved in the Admin UI take priority over `.env`. Real `.env` files are git-ignored.
+
+---
+
+## Enquiry Capture, WhatsApp Alerts & Admin Follow-Up Workflow
+
+### Environment Variables
+Add these to `.env` (see `.env.example`):
+- `WA_API_VERSION=v21.0`
+- `WA_PHONE_NUMBER_ID=` — Meta WhatsApp Cloud API phone number ID
+- `WA_ACCESS_TOKEN=` — Permanent/system-user Bearer token (never logged)
+- `WA_WEBHOOK_VERIFY_TOKEN=` & `WA_APP_SECRET=` — Optional webhook verification (`GET/POST /api/webhooks/whatsapp`)
+- `ADMIN_WHATSAPP_NUMBERS=919010952291` — Comma-separated E.164 digits (no `+`)
+- `WA_TEMPLATE_NEW_ENQUIRY=stepway_new_enquiry` — Params: `name`, `mobile`, `email`, `batch`, `received time (IST)`
+- `WA_TEMPLATE_FOLLOWUP=stepway_followup_reminder` — Params: `name`, `mobile`, `slot label`, `date (21 Nov 2026)`, `batch`
+- `TZ=Asia/Kolkata`
+- `FOLLOWUP_TEST_OFFSET_MIN=` — Dev only: fires follow-up reminders N minutes after booking for today
+
+### Testing with Meta's Test Number
+1. Create a WhatsApp app in Meta Developers, select the sandbox test phone number, and add your admin mobile number to the allowed test recipients list.
+2. Create and approve templates `stepway_new_enquiry` and `stepway_followup_reminder` (language `en`, 5 body parameters each).
+3. Copy `WA_PHONE_NUMBER_ID` and `WA_ACCESS_TOKEN` into `.env` and restart the backend.
+
+### Cluster / PM2 Cron Safety
+`EnquiryScheduler` runs every minute in `Asia/Kolkata` and only executes when `NODE_APP_INSTANCE` is unset or `"0"`, preventing duplicate reminders in clustered deployments.
+
+### Follow-Up State Machine
+| Stage | Interest Dropdown | Date + Slot Controls | Transitions |
+|---|---|---|---|
+| `open` | Enabled | Enabled | `interested` / `not_interested` → `closed`; Schedule date + slot → `scheduled` |
+| `scheduled` | Locked (with unlock tooltip) | Shows booked slot + Reschedule / Cancel | Reschedule → `scheduled`; Cancel → `open`; Slot start arrives → `due` |
+| `due` | Unlocked | Unlocked | Set final status → `closed`; Schedule next date + slot → `scheduled` |
+| `closed` | Disabled | Disabled | Reopen → `open` |

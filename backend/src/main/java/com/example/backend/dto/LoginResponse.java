@@ -14,6 +14,8 @@ public class LoginResponse {
     private String courseType;
     private List<String> accessiblePortals;
     private String ipAddress;
+    private Boolean portalAccessEnabled = false;
+    private Boolean paymentVerified = false;
 
     public LoginResponse() {
     }
@@ -21,12 +23,19 @@ public class LoginResponse {
     public LoginResponse(boolean success, String message, String token, String name, String email,
                          String role, String status, String trainingId, String courseType,
                          List<String> accessiblePortals) {
-        this(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, null);
+        this(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, null, false, false);
     }
 
     public LoginResponse(boolean success, String message, String token, String name, String email,
                          String role, String status, String trainingId, String courseType,
                          List<String> accessiblePortals, String ipAddress) {
+        this(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, ipAddress, false, false);
+    }
+
+    public LoginResponse(boolean success, String message, String token, String name, String email,
+                         String role, String status, String trainingId, String courseType,
+                         List<String> accessiblePortals, String ipAddress,
+                         Boolean portalAccessEnabled, Boolean paymentVerified) {
         this.success = success;
         this.message = message;
         this.token = token;
@@ -38,6 +47,8 @@ public class LoginResponse {
         this.courseType = courseType;
         this.accessiblePortals = accessiblePortals;
         this.ipAddress = ipAddress;
+        this.portalAccessEnabled = portalAccessEnabled != null ? portalAccessEnabled : false;
+        this.paymentVerified = paymentVerified != null ? paymentVerified : false;
     }
 
     public static Builder builder() {
@@ -56,6 +67,8 @@ public class LoginResponse {
         private String courseType;
         private List<String> accessiblePortals;
         private String ipAddress;
+        private Boolean portalAccessEnabled = false;
+        private Boolean paymentVerified = false;
 
         public Builder success(boolean success) { this.success = success; return this; }
         public Builder message(String message) { this.message = message; return this; }
@@ -68,9 +81,11 @@ public class LoginResponse {
         public Builder courseType(String courseType) { this.courseType = courseType; return this; }
         public Builder accessiblePortals(List<String> accessiblePortals) { this.accessiblePortals = accessiblePortals; return this; }
         public Builder ipAddress(String ipAddress) { this.ipAddress = ipAddress; return this; }
+        public Builder portalAccessEnabled(Boolean portalAccessEnabled) { this.portalAccessEnabled = portalAccessEnabled; return this; }
+        public Builder paymentVerified(Boolean paymentVerified) { this.paymentVerified = paymentVerified; return this; }
 
         public LoginResponse build() {
-            return new LoginResponse(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, ipAddress);
+            return new LoginResponse(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, ipAddress, portalAccessEnabled, paymentVerified);
         }
     }
 
@@ -106,4 +121,10 @@ public class LoginResponse {
 
     public String getIpAddress() { return ipAddress; }
     public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
+
+    public Boolean getPortalAccessEnabled() { return portalAccessEnabled; }
+    public void setPortalAccessEnabled(Boolean portalAccessEnabled) { this.portalAccessEnabled = portalAccessEnabled; }
+
+    public Boolean getPaymentVerified() { return paymentVerified; }
+    public void setPaymentVerified(Boolean paymentVerified) { this.paymentVerified = paymentVerified; }
 }

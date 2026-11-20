@@ -21,6 +21,7 @@ const EditProfileScreen = lazy(() => import('./components/EditProfileScreen'));
 const PortalsScreen = lazy(() => import('./components/PortalsScreen'));
 const AdminApprovalsScreen = lazy(() => import('./components/AdminApprovalsScreen'));
 const AdminVerificationsScreen = lazy(() => import('./components/AdminVerificationsScreen'));
+const AdminEnquiriesScreen = lazy(() => import('./components/AdminEnquiriesScreen'));
 const AccessStoppedScreen = lazy(() => import('./components/AccessStoppedScreen'));
 
 const SESSION_STORAGE_KEY = 'stepway_active_session';
@@ -61,6 +62,11 @@ function App() {
   const [pendingDetails, setPendingDetails] = useState(null);
   const [profile, setProfile] = useState(null);
   const [sessionNotice, setSessionNotice] = useState('');
+  const [adminNotifications, setAdminNotifications] = useState([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [enquiryBadgeCount, setEnquiryBadgeCount] = useState(0);
+  const [sseRefreshKey, setSseRefreshKey] = useState(0);
+  const [liveToast, setLiveToast] = useState(null);
 
   const fetchProfile = useCallback((email) => {
     const targetEmail = email;
@@ -83,6 +89,77 @@ function App() {
     setSessionNotice(noticeText || 'Your Portal Access has been Stopped. Contact admin for further updates');
     navigate('/login');
   }, [navigate]);
+
+  // Admin live notifications + SSE stream for enquiry:new and enquiry:due
+  const fetchAdminNotifications = useCallback(async () => {
+    if (currentUser?.role !== 'ADMIN' || !currentUser?.email || !currentUser?.token) return;
+    try {
+      const res = await axios.get(`${API_BASE}/admin/notifications`, {
+        headers: {
+          'X-Admin-Email': currentUser.email,
+          'X-Admin-Token': currentUser.token
+        }
+      });
+      setAdminNotifications(res.data?.items || []);
+      setUnreadNotifCount(res.data?.unreadTotal || 0);
+      setEnquiryBadgeCount(res.data?.badgeCount || 0);
+    } catch {
+      // Ignore transient errors
+    }
+  }, [currentUser]);
+
+  const handleMarkNotificationRead = useCallback(async (id) => {
+    if (currentUser?.role !== 'ADMIN' || !currentUser?.email || !currentUser?.token) return;
+    try {
+      await axios.patch(`${API_BASE}/admin/notifications/${id}/read`, {}, {
+        headers: {
+          'X-Admin-Email': currentUser.email,
+          'X-Admin-Token': currentUser.token
+        }
+      });
+      fetchAdminNotifications();
+    } catch {
+      // Ignore
+    }
+  }, [currentUser, fetchAdminNotifications]);
+
+  useEffect(() => {
+    if (currentUser?.role !== 'ADMIN' || !currentUser?.email || !currentUser?.token) return;
+    fetchAdminNotifications();
+
+    const streamUrl = `${API_BASE}/admin/enquiries/stream?email=${encodeURIComponent(currentUser.email)}&token=${encodeURIComponent(currentUser.token)}`;
+    const eventSource = new EventSource(streamUrl);
+
+    const onAlertEvent = (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+        const msg = data?.notification?.message || 'New enquiry update';
+        setLiveToast({ id: Date.now(), text: msg });
+        setTimeout(() => setLiveToast((prev) => (prev && Date.now() - prev.id >= 5500 ? null : prev)), 6000);
+        setSseRefreshKey((k) => k + 1);
+        fetchAdminNotifications();
+      } catch {
+        // Ignore malformed event
+      }
+    };
+
+    eventSource.addEventListener('enquiry:new', onAlertEvent);
+    eventSource.addEventListener('enquiry:due', onAlertEvent);
+
+    return () => {
+      eventSource.removeEventListener('enquiry:new', onAlertEvent);
+      eventSource.removeEventListener('enquiry:due', onAlertEvent);
+      eventSource.close();
+    };
+  }, [currentUser, fetchAdminNotifications]);
+
+  const notificationsProps = currentUser?.role === 'ADMIN'
+    ? {
+        notifications: adminNotifications,
+        unreadCount: unreadNotifCount,
+        onMarkRead: handleMarkNotificationRead
+      }
+    : null;
 
   // Enforce single active browser session: if the user logs in from another browser, log this session out immediately
   useEffect(() => {
@@ -124,7 +201,7 @@ function App() {
     };
   }, [currentUser, revokeStudentSession]);
 
-  // Continuously verify live DB access so if Admin flips Portal Access OFF, active student sessions transition to access-stopped
+  // Continuously verify live DB access: payment verification permits login; portal access controls practice portals
   useEffect(() => {
     if (!currentUser || currentUser.role === 'ADMIN') return;
 
@@ -134,14 +211,27 @@ function App() {
         .then((res) => {
           if (cancelled) return;
           const data = res.data;
-          if (!data?.portalAccessEnabled || !data?.isApproved) {
-            setActiveScreen('access-stopped');
-            return;
-          }
-          if (activeScreen === 'access-stopped' && data?.portalAccessEnabled) {
+          // When portal access is offed, show dashboard as it is! Never kick out to access-stopped
+          if (activeScreen === 'access-stopped') {
             setActiveScreen('welcome');
           }
-          fetchProfile(currentUser.email);
+          // If payment verification / approval was revoked
+          if (!data?.isApproved && !data?.paymentVerified) {
+            revokeStudentSession('Your account is under review or approval has been revoked.');
+            return;
+          }
+          // If previously stopped and now active, return to welcome
+          if (activeScreen === 'access-stopped' && (data?.isApproved || data?.paymentVerified)) {
+            setActiveScreen('welcome');
+          }
+          setProfile((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              portalAccessEnabled: Boolean(data?.portalAccessEnabled),
+              paymentVerified: Boolean(data?.paymentVerified)
+            };
+          });
         })
         .catch(() => {
           // Ignore transient network hiccups
@@ -157,7 +247,7 @@ function App() {
       clearInterval(intervalId);
       window.removeEventListener('focus', verifyAccess);
     };
-  }, [currentUser, activeScreen, fetchProfile, revokeStudentSession]);
+  }, [currentUser, activeScreen, revokeStudentSession]);
 
   // Dynamic client IP synchronization across networks without page refresh
   const syncNetworkIp = useCallback(async (source = 'PERIODIC_CHECK') => {
@@ -378,6 +468,8 @@ function App() {
               profile={effectiveProfile}
               onNavigate={setActiveScreen}
               onLogout={handleLogout}
+              notificationsProps={notificationsProps}
+              enquiryBadgeCount={enquiryBadgeCount}
             />
           )}
 
@@ -386,7 +478,31 @@ function App() {
               profile={effectiveProfile}
               onNavigate={setActiveScreen}
               onLogout={handleLogout}
+              notificationsProps={notificationsProps}
+              enquiryBadgeCount={enquiryBadgeCount}
             />
+          )}
+
+          {activeScreen === 'enquiries' && (
+            <AdminEnquiriesScreen
+              profile={effectiveProfile}
+              onNavigate={setActiveScreen}
+              onLogout={handleLogout}
+              notificationsProps={notificationsProps}
+              enquiryBadgeCount={enquiryBadgeCount}
+              sseRefreshKey={sseRefreshKey}
+              onCountsUpdated={fetchAdminNotifications}
+            />
+          )}
+
+          {liveToast && currentUser?.role === 'ADMIN' && (
+            <div className="enq-live-toast glossy-card" role="status">
+              <span>{liveToast.text}</span>
+              <button type="button" onClick={() => { setActiveScreen('enquiries'); setLiveToast(null); }}>
+                View
+              </button>
+              <button type="button" onClick={() => setLiveToast(null)} aria-label="Dismiss alert">✕</button>
+            </div>
           )}
 
           {activeScreen === 'access-stopped' && (

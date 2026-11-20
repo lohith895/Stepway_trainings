@@ -19,7 +19,8 @@ import {
   Send,
   Trash2,
   X,
-  FileCheck2
+  FileCheck2,
+  CreditCard
 } from 'lucide-react';
 import axios from 'axios';
 import PortalHeader from './PortalHeader';
@@ -410,6 +411,19 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
       name: item.name || '',
       email: item.email || '',
       phone: item.phone || '',
+      parentName: item.parentName || '',
+      parentPhone: item.parentPhone || '',
+      dob: item.dob || '',
+      nationality: item.nationality || 'Indian',
+      qualification: item.qualification || '',
+      gender: item.gender || 'Male',
+      aadhaarNo: item.aadhaarNo || '',
+      maritalStatus: item.maritalStatus || 'Single',
+      timeSlot: item.timeSlot || '',
+      formNo: item.formNo || 'STEP-2.0',
+      registrationDate: item.registrationDate || '',
+      studentSignature: item.studentSignature || '',
+      termsAccepted: Boolean(item.termsAccepted),
       address: item.address || '',
       city: item.city || '',
       state: item.state || '',
@@ -457,7 +471,7 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
     }
 
     if (editForm.portalAccessEnabled && !editForm.paymentVerified) {
-      setModalError('Please check Payment Verified before turning Portal Access ON.');
+      setModalError('Payment must be verified before turning Portal Access ON.');
       return;
     }
 
@@ -467,6 +481,18 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
         name: editForm.name.trim(),
         email: editForm.email.trim(),
         phone: editForm.phone.trim(),
+        parentName: editForm.parentName?.trim() || '',
+        parentPhone: editForm.parentPhone?.trim() || '',
+        dob: editForm.dob?.trim() || '',
+        nationality: editForm.nationality?.trim() || 'Indian',
+        qualification: editForm.qualification?.trim() || '',
+        gender: editForm.gender || 'Male',
+        aadhaarNo: editForm.aadhaarNo?.trim() || '',
+        maritalStatus: editForm.maritalStatus || 'Single',
+        timeSlot: editForm.timeSlot || '',
+        formNo: editForm.formNo || 'STEP-2.0',
+        registrationDate: editForm.registrationDate || '',
+        studentSignature: editForm.studentSignature?.trim() || '',
         address: editForm.address.trim(),
         city: editForm.city.trim(),
         state: editForm.state.trim(),
@@ -776,7 +802,12 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                       </div>
                     </div>
 
-                    <div className="approval-meta-grid">
+                    <div className="approval-meta-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+                      <div className="meta-item">
+                        <FileCheck2 size={15} style={{ color: 'var(--green, #7A9A1E)' }} />
+                        <span className="meta-val font-bold">Form: {item.formNo || 'STEP-2.0'}</span>
+                        {item.registrationDate && <span style={{ fontSize: '0.8rem', color: '#64748b' }}>({item.registrationDate})</span>}
+                      </div>
                       <div className="meta-item">
                         <Mail size={15} />
                         <span className="meta-val">{item.email}</span>
@@ -785,6 +816,28 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                         <Phone size={15} />
                         <span className="meta-val">{item.phone || 'N/A'}</span>
                       </div>
+                      {item.parentName && (
+                        <div className="meta-item">
+                          <UserX size={15} />
+                          <span className="meta-val">Parent: {item.parentName} {item.parentPhone ? `(${item.parentPhone})` : ''}</span>
+                        </div>
+                      )}
+                      {(item.dob || item.gender || item.aadhaarNo) && (
+                        <div className="meta-item">
+                          <CreditCard size={15} />
+                          <span className="meta-val">
+                            {[item.gender, item.dob, item.aadhaarNo ? `Aadhaar: ${item.aadhaarNo}` : ''].filter(Boolean).join(' • ')}
+                          </span>
+                        </div>
+                      )}
+                      {(item.qualification || item.timeSlot) && (
+                        <div className="meta-item">
+                          <Clock size={15} />
+                          <span className="meta-val">
+                            {[item.qualification, item.timeSlot].filter(Boolean).join(' • ')}
+                          </span>
+                        </div>
+                      )}
                       <div className="meta-item">
                         <MapPin size={15} />
                         <span className="meta-val">
@@ -824,7 +877,7 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                           <option value="E-way bill">E-way bill</option>
                         </select>
 
-                        <label className="payment-checkbox-label">
+                        <label className="payment-checkbox-label" title="Verifying payment allows the student to login to their account">
                           <input
                             type="checkbox"
                             className="payment-checkbox-input"
@@ -834,7 +887,12 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                               updateDraft(item.email, { paymentVerified: e.target.checked })
                             }
                           />
-                          <span>Payment Verified</span>
+                          <span style={{ fontWeight: 600 }}>Payment Verified</span>
+                          {Boolean(draft.paymentVerified) && (
+                            <span style={{ fontSize: '0.72rem', background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                              Login Allowed
+                            </span>
+                          )}
                         </label>
 
                         <div className="amount-input-group">
@@ -861,7 +919,7 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                             disabled={isBusy}
                           >
                             <Save size={14} />
-                            <span>Save</span>
+                            <span>Save Payment</span>
                           </button>
                         </div>
                       </div>
@@ -898,10 +956,14 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                             type="button"
                             role="switch"
                             aria-checked={isAccessOn}
-                            disabled={isBusy}
+                            disabled={isBusy || !Boolean(draft.paymentVerified)}
                             onClick={() => handleToggleAccess(item)}
                             className={`access-toggle-switch ${isAccessOn ? 'switch-on' : 'switch-off'}`}
-                            title={isAccessOn ? 'Turn Portal Access OFF' : 'Turn Portal Access ON'}
+                            title={!Boolean(draft.paymentVerified) ? 'Verify payment first to enable portal access' : isAccessOn ? 'Turn Portal Access OFF' : 'Turn Portal Access ON'}
+                            style={{
+                              opacity: !Boolean(draft.paymentVerified) ? 0.45 : 1,
+                              cursor: !Boolean(draft.paymentVerified) ? 'not-allowed' : 'pointer'
+                            }}
                           >
                             <span className="switch-knob" />
                             <span className="switch-state-text">
@@ -965,143 +1027,346 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
             )}
 
             <form onSubmit={handleSaveCandidateModal} className="admin-detail-form">
-              <div className="admin-detail-grid">
-                <div className="admin-field-item">
-                  <label>Full Name *</label>
+              {/* Admission Form Header Meta */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: '0.75rem',
+                padding: '0.75rem 1rem',
+                background: 'rgba(122, 154, 30, 0.08)',
+                border: '1px solid rgba(122, 154, 30, 0.25)',
+                borderRadius: '8px',
+                marginBottom: '1.25rem'
+              }}>
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600 }}>FORM NUMBER</span>
                   <input
                     type="text"
-                    required
-                    value={editForm.name}
-                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    value={editForm.formNo || 'STEP-2.0'}
+                    onChange={(e) => setEditForm({ ...editForm, formNo: e.target.value })}
+                    style={{ fontWeight: 700, color: 'var(--green, #7A9A1E)', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '2px 8px', fontSize: '0.85rem' }}
                   />
                 </div>
-
-                <div className="admin-field-item">
-                  <label>Email Address *</label>
-                  <input
-                    type="email"
-                    required
-                    value={editForm.email}
-                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>Phone Number</label>
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600 }}>DATE OF REGISTRATION</span>
                   <input
                     type="text"
-                    value={editForm.phone}
-                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                    value={editForm.registrationDate || ''}
+                    onChange={(e) => setEditForm({ ...editForm, registrationDate: e.target.value })}
+                    placeholder="DD/MM/YYYY"
+                    style={{ fontWeight: 600, color: '#0f172a', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '2px 8px', fontSize: '0.85rem' }}
                   />
                 </div>
-
-                <div className="admin-field-item">
-                  <label>Authorized IP Address</label>
-                  <input
-                    type="text"
-                    className="mono-font"
-                    value={editForm.ipAddress}
-                    onChange={(e) => setEditForm({ ...editForm, ipAddress: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>Training ID</label>
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600 }}>TRAINING ID</span>
                   <input
                     type="text"
                     value={editForm.trainingId}
                     onChange={(e) => setEditForm({ ...editForm, trainingId: e.target.value })}
+                    style={{ fontWeight: 600, color: '#0f172a', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '2px 8px', fontSize: '0.85rem' }}
                   />
                 </div>
-
-                <div className="admin-field-item">
-                  <label>Batch</label>
-                  <input
-                    type="text"
-                    value={editForm.batch}
-                    onChange={(e) => setEditForm({ ...editForm, batch: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>Course Name</label>
-                  <input
-                    type="text"
-                    value={editForm.course}
-                    onChange={(e) => setEditForm({ ...editForm, course: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>Type of Course Required</label>
-                  <select
-                    value={editForm.courseType}
-                    onChange={(e) => setEditForm({ ...editForm, courseType: e.target.value })}
-                  >
-                    <option value="">-- Select Type of Course Required --</option>
-                    <option value="All three courses">All three courses</option>
-                    <option value="GST">GST</option>
-                    <option value="Income Tax">Income Tax</option>
-                    <option value="E-way bill">E-way bill</option>
-                  </select>
-                </div>
-
-                <div className="admin-field-item admin-field-full">
-                  <label>Address</label>
-                  <input
-                    type="text"
-                    value={editForm.address}
-                    onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>City</label>
-                  <input
-                    type="text"
-                    value={editForm.city}
-                    onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>State</label>
-                  <input
-                    type="text"
-                    value={editForm.state}
-                    onChange={(e) => setEditForm({ ...editForm, state: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>Pincode</label>
-                  <input
-                    type="text"
-                    value={editForm.pincode}
-                    onChange={(e) => setEditForm({ ...editForm, pincode: e.target.value })}
-                  />
-                </div>
-
-                <div className="admin-field-item">
-                  <label>Registered On</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={editForm.createdAt ? new Date(editForm.createdAt).toLocaleString() : 'N/A'}
-                  />
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600 }}>REGISTERED TIMESTAMP</span>
+                  <span style={{ fontSize: '0.85rem', color: '#334155', fontWeight: 600 }}>
+                    {editForm.createdAt ? new Date(editForm.createdAt).toLocaleString() : 'N/A'}
+                  </span>
                 </div>
               </div>
 
-              <div className="candidate-control-panel" style={{ marginTop: '1rem' }}>
+              {/* SECTION: PERSONAL INFORMATION */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '4px', marginBottom: '0.75rem' }}>
+                  Personal Information
+                </h4>
+                <div className="admin-detail-grid">
+                  <div className="admin-field-item">
+                    <label>Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.name}
+                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Date of Birth</label>
+                    <input
+                      type="text"
+                      value={editForm.dob || ''}
+                      placeholder="YYYY-MM-DD or DD/MM/YYYY"
+                      onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Gender</label>
+                    <select
+                      value={editForm.gender || 'Male'}
+                      onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                    </select>
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Nationality</label>
+                    <input
+                      type="text"
+                      value={editForm.nationality || 'Indian'}
+                      onChange={(e) => setEditForm({ ...editForm, nationality: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Adhaar No</label>
+                    <input
+                      type="text"
+                      value={editForm.aadhaarNo || ''}
+                      maxLength={12}
+                      placeholder="12 digit Aadhaar"
+                      onChange={(e) => setEditForm({ ...editForm, aadhaarNo: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Marital Status</label>
+                    <select
+                      value={editForm.maritalStatus || 'Single'}
+                      onChange={(e) => setEditForm({ ...editForm, maritalStatus: e.target.value })}
+                    >
+                      <option value="Single">Single</option>
+                      <option value="Married">Married</option>
+                    </select>
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Qualification</label>
+                    <input
+                      type="text"
+                      value={editForm.qualification || ''}
+                      placeholder="e.g. B.Com, M.Com, MBA"
+                      onChange={(e) => setEditForm({ ...editForm, qualification: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Time Slot</label>
+                    <input
+                      type="text"
+                      value={editForm.timeSlot || ''}
+                      placeholder="e.g. 09:00 AM – 10:00 AM"
+                      onChange={(e) => setEditForm({ ...editForm, timeSlot: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: CONTACT & PARENT DETAILS */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '4px', marginBottom: '0.75rem' }}>
+                  Contact & Parent Information
+                </h4>
+                <div className="admin-detail-grid">
+                  <div className="admin-field-item">
+                    <label>Student Mobile Number *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.phone}
+                      onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Student Email Address *</label>
+                    <input
+                      type="email"
+                      required
+                      value={editForm.email}
+                      onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Parent Name</label>
+                    <input
+                      type="text"
+                      value={editForm.parentName || ''}
+                      onChange={(e) => setEditForm({ ...editForm, parentName: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Parent Mobile Number</label>
+                    <input
+                      type="text"
+                      value={editForm.parentPhone || ''}
+                      onChange={(e) => setEditForm({ ...editForm, parentPhone: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: RESIDENTIAL ADDRESS */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '4px', marginBottom: '0.75rem' }}>
+                  Address
+                </h4>
+                <div className="admin-detail-grid">
+                  <div className="admin-field-item admin-field-full">
+                    <label>Present Address</label>
+                    <input
+                      type="text"
+                      value={editForm.address}
+                      onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>City / District</label>
+                    <input
+                      type="text"
+                      value={editForm.city}
+                      onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>State</label>
+                    <input
+                      type="text"
+                      value={editForm.state}
+                      onChange={(e) => setEditForm({ ...editForm, state: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Postal Pin Code</label>
+                    <input
+                      type="text"
+                      value={editForm.pincode}
+                      onChange={(e) => setEditForm({ ...editForm, pincode: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: COURSE ASSIGNMENT & SYSTEM */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '4px', marginBottom: '0.75rem' }}>
+                  Course Assignment & IP Security
+                </h4>
+                <div className="admin-detail-grid">
+                  <div className="admin-field-item">
+                    <label>Type of Course Required *</label>
+                    <select
+                      value={editForm.courseType}
+                      onChange={(e) => setEditForm({ ...editForm, courseType: e.target.value })}
+                    >
+                      <option value="">-- Select Type of Course Required --</option>
+                      <option value="All three courses">All three courses</option>
+                      <option value="GST">GST</option>
+                      <option value="Income Tax">Income Tax</option>
+                      <option value="E-way bill">E-way bill</option>
+                    </select>
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Course Name</label>
+                    <input
+                      type="text"
+                      value={editForm.course}
+                      onChange={(e) => setEditForm({ ...editForm, course: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Batch</label>
+                    <input
+                      type="text"
+                      value={editForm.batch}
+                      onChange={(e) => setEditForm({ ...editForm, batch: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="admin-field-item">
+                    <label>Authorized IP Address</label>
+                    <input
+                      type="text"
+                      className="mono-font"
+                      value={editForm.ipAddress}
+                      onChange={(e) => setEditForm({ ...editForm, ipAddress: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: STUDENT SIGNATURE & DECLARATION */}
+              <div style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '1rem',
+                padding: '0.85rem 1rem',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                marginBottom: '1.25rem'
+              }}>
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600 }}>STUDENT DIGITAL SIGNATURE</span>
+                  <span style={{
+                    fontFamily: '"Caveat", "Brush Script MT", cursive, sans-serif',
+                    fontSize: '1.25rem',
+                    fontWeight: 700,
+                    color: '#0f172a'
+                  }}>
+                    {editForm.studentSignature || editForm.name || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 600 }}>TERMS & CONDITIONS</span>
+                  <span style={{
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    color: editForm.termsAccepted ? '#15803d' : '#b45309',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}>
+                    {editForm.termsAccepted ? '✓ Declared & Accepted' : 'Pending'}
+                  </span>
+                </div>
+              </div>
+
+              {/* TWO ADMIN CONTROLS: 1. Payment Verification (enables login) | 2. Portal Access (enables simulation portals) */}
+              <div className="candidate-control-panel" style={{ marginTop: '0.5rem', marginBottom: '1.25rem' }}>
+                {/* Control 1: Payment Verification */}
                 <div className="payment-verify-group">
-                  <label className="payment-checkbox-label">
+                  <label className="payment-checkbox-label" title="Ticking Payment Verified allows the student to log in to their account">
                     <input
                       type="checkbox"
                       className="payment-checkbox-input"
                       checked={Boolean(editForm.paymentVerified)}
-                      onChange={(e) => setEditForm({ ...editForm, paymentVerified: e.target.checked })}
+                      onChange={(e) => {
+                        const verified = e.target.checked;
+                        setEditForm({
+                          ...editForm,
+                          paymentVerified: verified,
+                          portalAccessEnabled: verified ? editForm.portalAccessEnabled : false
+                        });
+                      }}
                     />
-                    <span>Payment Verified</span>
+                    <span style={{ fontWeight: 600 }}>Payment Verified</span>
+                    {Boolean(editForm.paymentVerified) && (
+                      <span style={{ fontSize: '0.72rem', background: '#dcfce7', color: '#15803d', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                        Login Allowed
+                      </span>
+                    )}
                   </label>
 
                   <div className="amount-input-group">
@@ -1115,20 +1380,29 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                       value={editForm.amountPaid}
                       onChange={(e) => setEditForm({ ...editForm, amountPaid: e.target.value })}
                       className="amount-number-input"
+                      placeholder="Amount paid"
                     />
                   </div>
                 </div>
 
+                {/* Control 2: Portal Access (Disabled until Payment Verified) */}
                 <div className="portal-switch-box">
                   <span className="switch-caption">Portal Access</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={editForm.portalAccessEnabled}
-                    onClick={() =>
-                      setEditForm({ ...editForm, portalAccessEnabled: !editForm.portalAccessEnabled })
-                    }
+                    disabled={!Boolean(editForm.paymentVerified)}
+                    onClick={() => {
+                      if (!editForm.paymentVerified) return;
+                      setEditForm({ ...editForm, portalAccessEnabled: !editForm.portalAccessEnabled });
+                    }}
                     className={`access-toggle-switch ${editForm.portalAccessEnabled ? 'switch-on' : 'switch-off'}`}
+                    style={{
+                      opacity: !Boolean(editForm.paymentVerified) ? 0.45 : 1,
+                      cursor: !Boolean(editForm.paymentVerified) ? 'not-allowed' : 'pointer'
+                    }}
+                    title={!Boolean(editForm.paymentVerified) ? 'Verify payment first to enable portal access' : editForm.portalAccessEnabled ? 'Turn Portal Access OFF' : 'Turn Portal Access ON'}
                   >
                     <span className="switch-knob" />
                     <span className="switch-state-text">
