@@ -314,8 +314,12 @@ export default function AdminEnquiriesScreen({
           ) : items.length === 0 ? (
             <div className="empty-approvals-card glossy-card">
               <Users size={44} className="empty-check-icon" />
-              <h3>No matching enquiries</h3>
-              <p>Try adjusting your search or clearing the active filters.</p>
+              <h3>{total === 0 && !debouncedSearch ? 'No enquiries yet' : 'No matching enquiries'}</h3>
+              <p>
+                {total === 0 && !debouncedSearch
+                  ? 'New student enquiries submitted from the website will appear here in real time.'
+                  : 'Try adjusting your search or clearing the active filters.'}
+              </p>
             </div>
           ) : (
             <>
