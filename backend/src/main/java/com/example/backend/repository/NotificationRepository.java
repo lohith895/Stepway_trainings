@@ -10,4 +10,6 @@ public interface NotificationRepository extends MongoRepository<Notification, St
     long countByTypeAndReadFalse(String type);
     long countByReadFalse();
     List<Notification> findByReadFalse();
+    void deleteByEnquiryId(String enquiryId);
+    void deleteByEnquiryIdIn(List<String> enquiryIds);
 }

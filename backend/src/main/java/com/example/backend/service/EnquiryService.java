@@ -48,7 +48,8 @@ public class EnquiryService {
     private static final Pattern NAME_PATTERN = Pattern.compile("^[A-Za-z.\\s]{2,60}$");
     private static final Pattern MOBILE_PATTERN = Pattern.compile("^[6-9]\\d{9}$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$");
-    private static final Set<String> VALID_STATUSES = Set.of("new", "interested", "moderately_interested", "not_interested");
+    private static final Set<String> VALID_STATUSES = Set.of("new", "interested", "moderately_interested",
+            "not_interested");
     private static final int MAX_SUBMISSIONS_PER_IP_PER_HOUR = 5;
 
     private final EnquiryRepository enquiryRepository;
@@ -149,7 +150,8 @@ public class EnquiryService {
         final Enquiry target = saved;
         // Dispatch WhatsApp + Dashboard Notification/SSE in parallel & non-blocking
         CompletableFuture<Void> waFuture = CompletableFuture.runAsync(() -> dispatchNewEnquiryWhatsApp(target));
-        CompletableFuture<Void> notifFuture = CompletableFuture.runAsync(() -> dispatchNewEnquiryDashboardAlert(target, isDuplicate));
+        CompletableFuture<Void> notifFuture = CompletableFuture
+                .runAsync(() -> dispatchNewEnquiryDashboardAlert(target, isDuplicate));
         CompletableFuture.allOf(waFuture, notifFuture).exceptionally(ex -> {
             log.warn("Async enquiry alert dispatch warning: {}", ex.getMessage());
             return null;
@@ -190,14 +192,14 @@ public class EnquiryService {
         try {
             String msg = isDuplicate
                     ? String.format("Repeat enquiry from %s (+91 %s) — %s batch (#%d)",
-                            enquiry.getName(), enquiry.getMobile(), capitalize(enquiry.getBatch()), enquiry.getSubmissionCount())
+                            enquiry.getName(), enquiry.getMobile(), capitalize(enquiry.getBatch()),
+                            enquiry.getSubmissionCount())
                     : String.format("New enquiry from %s (+91 %s) — %s batch",
                             enquiry.getName(), enquiry.getMobile(), capitalize(enquiry.getBatch()));
             Notification notif = notificationRepository.save(new Notification("NEW_ENQUIRY", enquiry.getId(), msg));
             alertStreamService.emitToAdmins("enquiry:new", Map.of(
                     "notification", notif,
-                    "enquiry", enquiry
-            ));
+                    "enquiry", enquiry));
         } catch (Exception e) {
             log.warn("Dashboard notification error id={}: {}", enquiry.getId(), e.getMessage());
         }
@@ -264,7 +266,8 @@ public class EnquiryService {
 
     public Enquiry scheduleFollowUp(String id, String dateStr, String slotKey, String adminEmail) {
         if (dateStr == null || dateStr.isBlank() || slotKey == null || slotKey.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Follow-up date and time slot are both required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Follow-up date and time slot are both required.");
         }
         Enquiry enquiry = enquiryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enquiry not found."));
@@ -348,6 +351,47 @@ public class EnquiryService {
         return enquiryRepository.save(enquiry);
     }
 
+    public void deleteEnquiry(String id) {
+        enquiryRepository.deleteById(id);
+        notificationRepository.deleteByEnquiryId(id);
+    }
+
+    public void purgeAllEnquiries() {
+        enquiryRepository.deleteAll();
+        notificationRepository.deleteAll();
+    }
+
+    public int purgeDummyEnquiries() {
+        List<String> dummyNames = List.of(
+                "Ananya Sharma", "Rohit Verma", "Sneha Reddy", "Kiran Kumar",
+                "Priya Nair", "Vikram Joshi", "Meera Krishnan", "Arjun Patel",
+                "Divya Menon", "Suresh Babu", "Lakshmi Narayana", "Deepak Rao",
+                "Pooja Deshmukh", "Nikhil Varma", "Harika Devi");
+        List<String> dummyEmails = List.of(
+                "ananya.sharma@gmail.com", "rohit.verma@yahoo.com", "sneha.reddy@gmail.com",
+                "kiran.k@outlook.com", "priya.nair@gmail.com", "vikram.joshi@gmail.com",
+                "meera.k@gmail.com", "arjun.patel@gmail.com", "divya.menon@gmail.com",
+                "suresh.babu@gmail.com", "lakshmi.n@gmail.com", "deepak.rao@gmail.com",
+                "pooja.d@gmail.com", "nikhil.v@gmail.com", "harika.devi@gmail.com");
+        Query query = new Query(new Criteria().orOperator(
+                Criteria.where(NAME).in(dummyNames),
+                Criteria.where(EMAIL).in(dummyEmails)));
+        List<Enquiry> dummies = mongoTemplate.find(query, Enquiry.class);
+        if (!dummies.isEmpty()) {
+            List<String> ids = new ArrayList<>();
+            for (Enquiry d : dummies) {
+                if (d != null && d.getId() != null) {
+                    ids.add(d.getId());
+                }
+            }
+            mongoTemplate.remove(query, Enquiry.class);
+            if (!ids.isEmpty()) {
+                notificationRepository.deleteByEnquiryIdIn(ids);
+            }
+        }
+        return dummies.size();
+    }
+
     public Map<String, Object> queryEnquiries(
             List<String> statuses,
             String stage,
@@ -420,9 +464,12 @@ public class EnquiryService {
         counts.put("due", enquiryRepository.countByStage("due"));
         counts.put("scheduledToday", mongoTemplate.count(
                 Query.query(Criteria.where(STAGE).is("scheduled").and(FOLLOWUP_DATE).is(todayIst)), Enquiry.class));
-        counts.put("interested", mongoTemplate.count(Query.query(Criteria.where(STATUS).is("interested")), Enquiry.class));
-        counts.put("moderately_interested", mongoTemplate.count(Query.query(Criteria.where(STATUS).is("moderately_interested")), Enquiry.class));
-        counts.put("not_interested", mongoTemplate.count(Query.query(Criteria.where(STATUS).is("not_interested")), Enquiry.class));
+        counts.put("interested",
+                mongoTemplate.count(Query.query(Criteria.where(STATUS).is("interested")), Enquiry.class));
+        counts.put("moderately_interested",
+                mongoTemplate.count(Query.query(Criteria.where(STATUS).is("moderately_interested")), Enquiry.class));
+        counts.put("not_interested",
+                mongoTemplate.count(Query.query(Criteria.where(STATUS).is("not_interested")), Enquiry.class));
         return counts;
     }
 
@@ -463,13 +510,16 @@ public class EnquiryService {
                 case "week" -> criteriaList.add(Criteria.where(FOLLOWUP_DATE)
                         .gte(todayIst.toString())
                         .lte(todayIst.plusDays(6).toString()));
-                default -> {}
+                default -> {
+                }
             }
         } else {
             if ((followUpFrom != null && !followUpFrom.isBlank()) || (followUpTo != null && !followUpTo.isBlank())) {
                 Criteria c = Criteria.where(FOLLOWUP_DATE);
-                if (followUpFrom != null && !followUpFrom.isBlank()) c = c.gte(followUpFrom.trim());
-                if (followUpTo != null && !followUpTo.isBlank()) c = c.lte(followUpTo.trim());
+                if (followUpFrom != null && !followUpFrom.isBlank())
+                    c = c.gte(followUpFrom.trim());
+                if (followUpTo != null && !followUpTo.isBlank())
+                    c = c.lte(followUpTo.trim());
                 criteriaList.add(c);
             }
         }
@@ -477,11 +527,13 @@ public class EnquiryService {
         if ((enquiryFrom != null && !enquiryFrom.isBlank()) || (enquiryTo != null && !enquiryTo.isBlank())) {
             Criteria c = Criteria.where(CREATED_AT);
             if (enquiryFrom != null && !enquiryFrom.isBlank()) {
-                Instant fromInst = LocalDate.parse(enquiryFrom.trim()).atStartOfDay(TimeSlotCatalog.IST_ZONE).toInstant();
+                Instant fromInst = LocalDate.parse(enquiryFrom.trim()).atStartOfDay(TimeSlotCatalog.IST_ZONE)
+                        .toInstant();
                 c = c.gte(fromInst);
             }
             if (enquiryTo != null && !enquiryTo.isBlank()) {
-                Instant toInst = LocalDate.parse(enquiryTo.trim()).plusDays(1).atStartOfDay(TimeSlotCatalog.IST_ZONE).toInstant();
+                Instant toInst = LocalDate.parse(enquiryTo.trim()).plusDays(1).atStartOfDay(TimeSlotCatalog.IST_ZONE)
+                        .toInstant();
                 c = c.lt(toInst);
             }
             criteriaList.add(c);
@@ -492,8 +544,7 @@ public class EnquiryService {
             criteriaList.add(new Criteria().orOperator(
                     Criteria.where(NAME).regex(escaped, "i"),
                     Criteria.where(MOBILE).regex(escaped, "i"),
-                    Criteria.where(EMAIL).regex(escaped, "i")
-            ));
+                    Criteria.where(EMAIL).regex(escaped, "i")));
         }
 
         Query q = new Query();
@@ -504,7 +555,8 @@ public class EnquiryService {
     }
 
     private static String normalizeMobile(String raw) {
-        if (raw == null) return "";
+        if (raw == null)
+            return "";
         String digits = raw.replaceAll("[^0-9]", "");
         if (digits.length() == 12 && digits.startsWith("91")) {
             return digits.substring(2);
@@ -516,14 +568,16 @@ public class EnquiryService {
     }
 
     private static String sanitizeText(String raw) {
-        if (raw == null) return "";
+        if (raw == null)
+            return "";
         return raw.replaceAll("<[^>]*>", "")
                 .replaceAll("\\s+", " ")
                 .trim();
     }
 
     private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return "";
+        if (s == null || s.isEmpty())
+            return "";
         return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
     }
 }

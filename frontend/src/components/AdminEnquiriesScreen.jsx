@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { AlertCircle, CheckCircle2, RefreshCw, Users, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw, Users, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import PortalHeader from './PortalHeader';
 import AccountSidebar from './AccountSidebar';
 import EnquiryFilters from './EnquiryFilters';
@@ -253,6 +253,25 @@ export default function AdminEnquiriesScreen({
     window.open(`${API_ADMIN}/enquiries/export?${params.toString()}`, '_blank', 'noopener');
   };
 
+  const handlePurgeAll = async () => {
+    if (!window.confirm('Are you sure you want to remove all enquiry records and test data? This cannot be undone.')) {
+      return;
+    }
+    try {
+      setLoading(true);
+      await axios.delete(`${API_ADMIN}/enquiries/purge-all`, { headers: authHeaders });
+      setItems([]);
+      setTotal(0);
+      setCounts({});
+      onCountsUpdated?.({});
+      setFeedback({ type: 'success', message: 'All test and enquiry data have been removed.' });
+    } catch (err) {
+      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to clear data' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="portal-screen-container">
       <PortalHeader
@@ -277,15 +296,30 @@ export default function AdminEnquiriesScreen({
               <h1 className="portal-screen-title">Enquired Students</h1>
               <div className="portal-title-underline" />
             </div>
-            <button
-              type="button"
-              className="btn-refresh-approvals"
-              onClick={() => fetchEnquiries(true)}
-              disabled={loading}
-            >
-              <RefreshCw size={16} className={loading ? 'spin-icon' : ''} />
-              <span>Refresh</span>
-            </button>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              {total > 0 && (
+                <button
+                  type="button"
+                  className="btn-refresh-approvals"
+                  style={{ borderColor: '#ef4444', color: '#b91c1c' }}
+                  onClick={handlePurgeAll}
+                  disabled={loading}
+                  title="Remove all test/dummy enquiries"
+                >
+                  <Trash2 size={16} />
+                  <span>Clear All</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-refresh-approvals"
+                onClick={() => fetchEnquiries(true)}
+                disabled={loading}
+              >
+                <RefreshCw size={16} className={loading ? 'spin-icon' : ''} />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
 
           {feedback && (

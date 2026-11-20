@@ -178,6 +178,25 @@ public class AdminEnquiryController {
         return ResponseEntity.ok(enquiryService.cancelFollowUp(id, admin.getEmail()));
     }
 
+    @DeleteMapping("/enquiries/purge-all")
+    public ResponseEntity<Map<String, Object>> purgeAllEnquiries(
+            @RequestHeader(value = "X-Admin-Email", required = false) String headerEmail,
+            @RequestHeader(value = "X-Admin-Token", required = false) String headerToken) {
+        requireAdmin(headerEmail, headerToken, null, null);
+        enquiryService.purgeAllEnquiries();
+        return ResponseEntity.ok(Map.of("success", true, "message", "All enquiries and notifications have been cleared."));
+    }
+
+    @DeleteMapping("/enquiries/{id}")
+    public ResponseEntity<Map<String, Object>> deleteEnquiry(
+            @RequestHeader(value = "X-Admin-Email", required = false) String headerEmail,
+            @RequestHeader(value = "X-Admin-Token", required = false) String headerToken,
+            @PathVariable String id) {
+        requireAdmin(headerEmail, headerToken, null, null);
+        enquiryService.deleteEnquiry(id);
+        return ResponseEntity.ok(Map.of("success", true, "message", "Enquiry deleted."));
+    }
+
     @PatchMapping("/enquiries/{id}/reopen")
     public ResponseEntity<Enquiry> reopenEnquiry(
             @RequestHeader(value = "X-Admin-Email", required = false) String headerEmail,
