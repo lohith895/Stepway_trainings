@@ -20,6 +20,7 @@ import {
   ArrowRight,
   Layers,
   MessageCircle,
+  UserPlus,
 } from 'lucide-react';
 import StepwayLogo from './StepwayLogo';
 import CourseCharts from './CourseCharts';
@@ -89,6 +90,11 @@ export default function LandingPage({ onNavigateToLogin }) {
     }
   };
 
+  const handleRegisterClick = () => {
+    setMobileMenuOpen(false);
+    window.location.href = '/register';
+  };
+
   const handleJobPortalClick = (e) => {
     setMobileMenuOpen(false);
     if (!ACTION_LINKS.jobPortalUrl) {
@@ -154,6 +160,15 @@ export default function LandingPage({ onNavigateToLogin }) {
 
             <button
               type="button"
+              className="sw-btn-outline sw-action-btn sw-register-btn"
+              onClick={handleRegisterClick}
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              <span>Register</span>
+            </button>
+
+            <button
+              type="button"
               className="btn-signin-glossy sw-login-btn"
               onClick={handleLoginClick}
             >
@@ -201,6 +216,14 @@ export default function LandingPage({ onNavigateToLogin }) {
               >
                 <Briefcase size={16} aria-hidden="true" />
                 <span>Job Portal</span>
+              </button>
+              <button
+                type="button"
+                className="sw-btn-outline sw-action-btn sw-full-width sw-register-btn"
+                onClick={handleRegisterClick}
+              >
+                <UserPlus size={16} aria-hidden="true" />
+                <span>Register</span>
               </button>
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Edit3 } from 'lucide-react';
+import { Edit3, CreditCard } from 'lucide-react';
 import PortalHeader from './PortalHeader';
 import AccountSidebar from './AccountSidebar';
 
@@ -40,13 +40,24 @@ export default function AccountDetailsScreen({ profile, onNavigate, onLogout }) 
                 {profile?.avatarInitials || 'AL'}
               </div>
 
-              <button
-                type="button"
-                className="btn-edit-profile"
-                onClick={() => onNavigate('edit-profile')}
-              >
-                <Edit3 size={15} /> Edit Profile
-              </button>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {profile?.role !== 'ADMIN' && (
+                  <button
+                    type="button"
+                    className="btn-edit-profile"
+                    onClick={() => onNavigate('payments')}
+                  >
+                    <CreditCard size={15} /> Payment Proofs
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-edit-profile"
+                  onClick={() => onNavigate('edit-profile')}
+                >
+                  <Edit3 size={15} /> Edit Profile
+                </button>
+              </div>
             </div>
 
             {/* Profile Fields List */}

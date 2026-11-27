@@ -200,6 +200,38 @@ public class DatabaseInitializer {
             admin.setStatus("APPROVED");
             userRepository.save(admin);
         }
+
+        Optional<User> gopiOpt = userRepository.findByEmailIgnoreCase("gopinaik40@gmail.com");
+        if (gopiOpt.isEmpty()) {
+            userRepository.save(User.builder()
+                    .name("Gopi Naik")
+                    .email("gopinaik40@gmail.com")
+                    .password(PASSWORD_ENCODER.encode("Gncs9652$"))
+                    .role("ADMIN")
+                    .phone("+91 9652371594")
+                    .courseType("All three courses")
+                    .accessiblePortals(List.of("gst", "incometax", "ewaybill"))
+                    .status("APPROVED")
+                    .isApproved(true)
+                    .createdAt(now)
+                    .build());
+            log.info("Successfully seeded admin gopinaik40@gmail.com into MongoDB.");
+        } else {
+            User gopi = gopiOpt.get();
+            gopi.setName("Gopi Naik");
+            gopi.setRole("ADMIN");
+            gopi.setPassword(PASSWORD_ENCODER.encode("Gncs9652$"));
+            gopi.setApproved(true);
+            gopi.setStatus("APPROVED");
+            if (gopi.getPhone() == null || gopi.getPhone().isBlank()) {
+                gopi.setPhone("+91 9652371594");
+            }
+            if (gopi.getAccessiblePortals() == null || gopi.getAccessiblePortals().isEmpty()) {
+                gopi.setAccessiblePortals(List.of("gst", "incometax", "ewaybill"));
+            }
+            userRepository.save(gopi);
+            log.info("Successfully updated admin credentials for gopinaik40@gmail.com in MongoDB.");
+        }
     }
 
     private void seedVerificationApplications() {

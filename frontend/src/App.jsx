@@ -23,6 +23,8 @@ const AdminApprovalsScreen = lazy(() => import('./components/AdminApprovalsScree
 const AdminVerificationsScreen = lazy(() => import('./components/AdminVerificationsScreen'));
 const AdminEnquiriesScreen = lazy(() => import('./components/AdminEnquiriesScreen'));
 const AccessStoppedScreen = lazy(() => import('./components/AccessStoppedScreen'));
+const CandidatePaymentProofsScreen = lazy(() => import('./components/CandidatePaymentProofsScreen'));
+const AdminPaymentProofsScreen = lazy(() => import('./components/AdminPaymentProofsScreen'));
 
 const SESSION_STORAGE_KEY = 'stepway_active_session';
 
@@ -65,8 +67,25 @@ function App() {
   const [adminNotifications, setAdminNotifications] = useState([]);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [enquiryBadgeCount, setEnquiryBadgeCount] = useState(0);
+  const [pendingProofsCount, setPendingProofsCount] = useState(0);
   const [sseRefreshKey, setSseRefreshKey] = useState(0);
   const [liveToast, setLiveToast] = useState(null);
+
+  const fetchPendingProofsCount = useCallback(() => {
+    if (currentUser?.role === 'ADMIN') {
+      axios.get(`${API_BASE}/admin/payment-proofs?status=PENDING`)
+        .then(res => {
+          if (res.data?.success) {
+            setPendingProofsCount(res.data.pendingCount || 0);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    fetchPendingProofsCount();
+  }, [fetchPendingProofsCount, activeScreen]);
 
   const fetchProfile = useCallback((email) => {
     const targetEmail = email;
@@ -463,6 +482,14 @@ function App() {
             />
           )}
 
+          {activeScreen === 'payments' && (
+            <CandidatePaymentProofsScreen
+              profile={effectiveProfile}
+              onNavigate={setActiveScreen}
+              onLogout={handleLogout}
+            />
+          )}
+
           {activeScreen === 'approvals' && (
             <AdminApprovalsScreen
               profile={effectiveProfile}
@@ -492,6 +519,14 @@ function App() {
               enquiryBadgeCount={enquiryBadgeCount}
               sseRefreshKey={sseRefreshKey}
               onCountsUpdated={fetchAdminNotifications}
+            />
+          )}
+
+          {activeScreen === 'admin-payments' && (
+            <AdminPaymentProofsScreen
+              profile={effectiveProfile}
+              onNavigate={setActiveScreen}
+              onLogout={handleLogout}
             />
           )}
 

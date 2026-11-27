@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { Briefcase, LogIn, Menu, X, ExternalLink, MessageSquarePlus } from 'lucide-react';
+import { Briefcase, LogIn, Menu, X, ExternalLink, MessageSquarePlus, UserPlus } from 'lucide-react';
 import StepwayLogo from './StepwayLogo';
 import EnquiryModal from './EnquiryModal';
 import { ACTION_LINKS, CONTACT_INFO } from '../config/siteConfig';
@@ -93,6 +93,16 @@ export default function PublicLayout({ title, description, children }) {
               </NavLink>
             )}
 
+            <NavLink
+              to="/register"
+              className={({ isActive }) =>
+                `sw-btn-outline sw-action-btn sw-register-btn ${isActive ? 'is-active-action' : ''}`
+              }
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              <span>Register</span>
+            </NavLink>
+
             {ACTION_LINKS.loginMode === 'external' && ACTION_LINKS.loginUrl ? (
               <a href={ACTION_LINKS.loginUrl} className="btn-signin-glossy sw-login-btn">
                 <span className="btn-sheen" />
@@ -176,6 +186,15 @@ export default function PublicLayout({ title, description, children }) {
                   <span>Job Portal</span>
                 </Link>
               )}
+
+              <Link
+                to="/register"
+                className="sw-btn-outline sw-action-btn sw-full-width sw-register-btn"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <UserPlus size={16} aria-hidden="true" />
+                <span>Register</span>
+              </Link>
 
               <Link
                 to="/login"
