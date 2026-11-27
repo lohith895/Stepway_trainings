@@ -41,6 +41,7 @@ public class Enquiry {
     private Instant lastSubmittedAt;
     private String source = "website";
     private String notes = "";
+    private String remarks = "";
 
     @CreatedDate
     private Instant createdAt;
@@ -178,8 +179,15 @@ public class Enquiry {
     public void setLastSubmittedAt(Instant lastSubmittedAt) { this.lastSubmittedAt = lastSubmittedAt; }
     public String getSource() { return source; }
     public void setSource(String source) { this.source = source; }
-    public String getNotes() { return notes; }
-    public void setNotes(String notes) { this.notes = notes; }
+    public String getRemarks() {
+        return (remarks != null && !remarks.isBlank()) ? remarks : (notes != null ? notes : "");
+    }
+    public void setRemarks(String remarks) {
+        this.remarks = remarks != null ? remarks : "";
+        this.notes = this.remarks;
+    }
+    public String getNotes() { return getRemarks(); }
+    public void setNotes(String notes) { setRemarks(notes); }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

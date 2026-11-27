@@ -10,7 +10,10 @@ import {
   XCircle,
   Clock,
   AlertTriangle,
-  Lock
+  Lock,
+  Trash2,
+  Save,
+  Check
 } from 'lucide-react';
 import FollowUpPicker from './FollowUpPicker';
 import {
@@ -54,11 +57,38 @@ export default function EnquiryCard({
   onStatusChange,
   onScheduleFollowUp,
   onCancelFollowUp,
-  onReopen
+  onReopen,
+  onDelete,
+  onUpdateRemarks
 }) {
   const [rescheduling, setRescheduling] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const [remarks, setRemarks] = useState(enquiry.remarks || enquiry.notes || '');
+  const [remarksDirty, setRemarksDirty] = useState(false);
+  const [isSavingRemark, setIsSavingRemark] = useState(false);
+  const [remarksSaved, setRemarksSaved] = useState(false);
+
+  useEffect(() => {
+    setRemarks(enquiry.remarks || enquiry.notes || '');
+    setRemarksDirty(false);
+  }, [enquiry.remarks, enquiry.notes]);
+
+  const handleSaveRemarks = async () => {
+    if (!onUpdateRemarks) return;
+    try {
+      setIsSavingRemark(true);
+      await onUpdateRemarks(enquiry.id, remarks.trim());
+      setRemarksDirty(false);
+      setRemarksSaved(true);
+      setTimeout(() => setRemarksSaved(false), 2500);
+    } catch {
+      // error handled at screen level
+    } finally {
+      setIsSavingRemark(false);
+    }
+  };
 
   const isScheduled = enquiry.stage === 'scheduled';
   const isDue = enquiry.stage === 'due';
@@ -123,9 +153,22 @@ export default function EnquiryCard({
             )}
           </div>
         </div>
-        <span className="enq-created-ist">
-          {formatIstDateTime(enquiry.lastSubmittedAt || enquiry.createdAt)}
-        </span>
+        <div className="enq-card-head-meta">
+          <span className="enq-created-ist">
+            {formatIstDateTime(enquiry.lastSubmittedAt || enquiry.createdAt)}
+          </span>
+          <button
+            type="button"
+            className="enq-card-delete-btn"
+            onClick={() => onDelete?.(enquiry.id, enquiry.name)}
+            disabled={busy}
+            title={`Delete enquiry for ${enquiry.name}`}
+            aria-label={`Delete enquiry for ${enquiry.name}`}
+          >
+            <Trash2 size={13} aria-hidden="true" />
+            <span>Delete</span>
+          </button>
+        </div>
       </div>
 
       <div className="enq-contact-links">
@@ -199,6 +242,57 @@ export default function EnquiryCard({
         {isModerateOpen && (
           <p className="enq-hint-text">Schedule a follow-up date &amp; time slot below.</p>
         )}
+      </div>
+
+      {/* Remarks / Description Box */}
+      <div className="enq-control-group enq-remarks-group">
+        <label className="enq-control-label" htmlFor={`remarks-${enquiry.id}`}>
+          <span>Remarks</span>
+          {remarksSaved && (
+            <span className="enq-remarks-saved-text">
+              <Check size={12} aria-hidden="true" /> Saved
+            </span>
+          )}
+        </label>
+        <div className="enq-remarks-box-wrap">
+          <textarea
+            id={`remarks-${enquiry.id}`}
+            rows={2}
+            className="enq-textarea"
+            placeholder="Write remarks or notes here..."
+            value={remarks}
+            disabled={busy || isSavingRemark}
+            onChange={(e) => {
+              setRemarks(e.target.value);
+              setRemarksDirty(true);
+              setRemarksSaved(false);
+            }}
+          />
+          <div className="enq-remarks-footer">
+            <button
+              type="button"
+              className="enq-btn-save-remark"
+              disabled={busy || isSavingRemark || (!remarksDirty && !remarks)}
+              onClick={handleSaveRemarks}
+            >
+              <Save size={13} aria-hidden="true" />
+              <span>{isSavingRemark ? 'Saving...' : 'Update Remark'}</span>
+            </button>
+            {remarksDirty && (
+              <button
+                type="button"
+                className="enq-btn-cancel-remark"
+                disabled={busy || isSavingRemark}
+                onClick={() => {
+                  setRemarks(enquiry.remarks || enquiry.notes || '');
+                  setRemarksDirty(false);
+                }}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Follow-up Controls */}

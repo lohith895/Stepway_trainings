@@ -351,6 +351,14 @@ public class EnquiryService {
         return enquiryRepository.save(enquiry);
     }
 
+    public Enquiry updateRemarks(String id, String remarks) {
+        Enquiry enquiry = enquiryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enquiry not found."));
+        enquiry.setRemarks(remarks != null ? remarks.trim() : "");
+        enquiry.setUpdatedAt(Instant.now());
+        return enquiryRepository.save(enquiry);
+    }
+
     public void deleteEnquiry(String id) {
         enquiryRepository.deleteById(id);
         notificationRepository.deleteByEnquiryId(id);

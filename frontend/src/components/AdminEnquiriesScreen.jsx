@@ -244,6 +244,33 @@ export default function AdminEnquiriesScreen({
     );
   };
 
+  const handleDeleteEnquiry = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to delete the enquiry for "${name || 'this student'}"?`)) {
+      return;
+    }
+    try {
+      setBusyId(id);
+      await axios.delete(`${API_ADMIN}/enquiries/${id}`, { headers: authHeaders });
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      setTotal((prev) => Math.max(0, prev - 1));
+      setFeedback({ type: 'success', message: 'Enquiry deleted successfully.' });
+      fetchEnquiries(false);
+    } catch (err) {
+      setFeedback({ type: 'error', message: err.response?.data?.message || 'Failed to delete enquiry' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleUpdateRemarks = async (id, remarks) => {
+    return runOptimisticMutation(
+      id,
+      (item) => ({ ...item, remarks, notes: remarks }),
+      () => axios.patch(`${API_ADMIN}/enquiries/${id}/remarks`, { remarks }, { headers: authHeaders }),
+      'Remarks updated successfully.'
+    );
+  };
+
   const handleExportCsv = () => {
     const params = buildQueryParams();
     params.delete('page');
@@ -367,6 +394,8 @@ export default function AdminEnquiriesScreen({
                     onScheduleFollowUp={handleScheduleFollowUp}
                     onCancelFollowUp={handleCancelFollowUp}
                     onReopen={handleReopen}
+                    onDelete={handleDeleteEnquiry}
+                    onUpdateRemarks={handleUpdateRemarks}
                   />
                 ))}
               </div>

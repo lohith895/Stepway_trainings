@@ -5830,6 +5830,111 @@ html {
   padding: 1.35rem;
 }
 
+/* Google Reviews Section */
+.sw-google-reviews-header {
+  margin-bottom: 1.25rem;
+}
+
+.sw-google-rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  color: var(--stepway-text-muted, #475569);
+  margin-top: 0.35rem;
+}
+
+.sw-google-rating-score {
+  color: #ca8a04;
+  font-weight: 800;
+}
+
+.sw-google-rating-count {
+  font-weight: 600;
+}
+
+.sw-reviews-status-msg {
+  font-size: 0.95rem;
+  color: #64748b;
+  margin: 1rem 0;
+}
+
+.sw-google-order-note {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-bottom: 1.25rem;
+  font-style: italic;
+}
+
+.sw-google-review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sw-google-author-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.sw-google-author-avatar {
+  border-radius: 50%;
+  border: 1.5px solid #d9e6c3;
+  object-fit: cover;
+}
+
+.sw-google-author-link {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4f772d;
+  text-decoration: underline;
+}
+
+.sw-google-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #4f772d;
+  text-decoration: none;
+  margin-top: 0.2rem;
+}
+
+.sw-google-card-link:hover {
+  text-decoration: underline;
+  color: #31572c;
+}
+
+.sw-google-read-all-wrap {
+  margin-top: 2rem;
+  display: flex;
+  align-items: center;
+}
+
+.sw-google-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1.5px solid #4f772d;
+  color: #31572c;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.sw-google-all-btn:hover {
+  background: #f4f9ea;
+  border-color: #31572c;
+  transform: translateY(-1px);
+}
+
 /* Contact CTA Section */
 .sw-contact-section {
   background: linear-gradient(135deg, var(--stepway-green-heading) 0%, #164025 100%);
@@ -7333,6 +7438,41 @@ html {
   white-space: nowrap;
 }
 
+.enq-card-head-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.enq-card-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 7px;
+  border: 1px solid #fecaca;
+  background: #fff5f5;
+  color: #dc2626;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.enq-card-delete-btn:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+  transform: translateY(-1px);
+}
+
+.enq-card-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .enq-contact-links {
   display: flex;
   flex-wrap: wrap;
@@ -7458,6 +7598,96 @@ html {
   font-size: 0.75rem;
   color: #9a3412;
   font-weight: 600;
+}
+
+.enq-remarks-group {
+  margin-top: 0.15rem;
+}
+
+.enq-remarks-box-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.enq-textarea {
+  width: 100%;
+  padding: 0.48rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.82rem;
+  color: #0f172a;
+  resize: vertical;
+  min-height: 52px;
+  font-family: inherit;
+  line-height: 1.35;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.enq-textarea:focus {
+  outline: none;
+  border-color: #65a30d;
+  box-shadow: 0 0 0 3px rgba(101, 163, 13, 0.14);
+}
+
+.enq-remarks-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.enq-btn-save-remark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.26rem 0.65rem;
+  border-radius: 6px;
+  border: none;
+  background: #166534;
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.enq-btn-save-remark:hover:not(:disabled) {
+  background: #14532d;
+}
+
+.enq-btn-save-remark:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.enq-btn-cancel-remark {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.26rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.enq-btn-cancel-remark:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.enq-remarks-saved-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  color: #166534;
+  font-size: 0.73rem;
+  font-weight: 700;
 }
 
 .enq-followup-picker {

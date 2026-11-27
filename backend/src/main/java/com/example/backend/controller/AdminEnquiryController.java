@@ -123,7 +123,7 @@ public class AdminEnquiryController {
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"stepway-enquiries.csv\"");
 
         StringBuilder sb = new StringBuilder();
-        sb.append("Name,Mobile,Email,Batch,Status,Stage,Follow-up Date,Follow-up Slot,Submissions,Enquiry Time (IST)\n");
+        sb.append("Name,Mobile,Email,Batch,Status,Stage,Remarks,Follow-up Date,Follow-up Slot,Submissions,Enquiry Time (IST)\n");
         for (Enquiry e : rows) {
             String fDate = e.getFollowUp() != null && e.getFollowUp().getDate() != null
                     ? TimeSlotCatalog.formatDateIst(e.getFollowUp().getDate())
@@ -140,6 +140,7 @@ public class AdminEnquiryController {
               .append(csvCell(e.getBatch())).append(',')
               .append(csvCell(e.getStatus())).append(',')
               .append(csvCell(e.getStage())).append(',')
+              .append(csvCell(e.getRemarks())).append(',')
               .append(csvCell(fDate)).append(',')
               .append(csvCell(fSlot)).append(',')
               .append(e.getSubmissionCount()).append(',')
@@ -195,6 +196,17 @@ public class AdminEnquiryController {
         requireAdmin(headerEmail, headerToken, null, null);
         enquiryService.deleteEnquiry(id);
         return ResponseEntity.ok(Map.of("success", true, "message", "Enquiry deleted."));
+    }
+
+    @PatchMapping("/enquiries/{id}/remarks")
+    public ResponseEntity<Enquiry> updateRemarks(
+            @RequestHeader(value = "X-Admin-Email", required = false) String headerEmail,
+            @RequestHeader(value = "X-Admin-Token", required = false) String headerToken,
+            @PathVariable String id,
+            @RequestBody Map<String, String> body) {
+        requireAdmin(headerEmail, headerToken, null, null);
+        String remarks = body.getOrDefault("remarks", body.getOrDefault("notes", ""));
+        return ResponseEntity.ok(enquiryService.updateRemarks(id, remarks));
     }
 
     @PatchMapping("/enquiries/{id}/reopen")
