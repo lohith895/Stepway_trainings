@@ -1,102 +1,150 @@
-# Stepway Trainings - Enterprise Full-Stack Platform
+<div align="center">
 
-A complete full-stack training platform featuring:
-- **Frontend**: React (Vite) with glossy & glassy glassmorphism animations.
-- **Backend**: Spring Boot (Java 25, Maven) with Spring Data MongoDB and Spring Mail.
-- **Database**: Local native MongoDB (`stepway_trainings`).
+# 🎓 Stepway Trainings: Enterprise Training Platform
+
+**Student onboarding, admin approvals, payment proofs, enquiry CRM with WhatsApp alerts, and single sign-on into the GST, Income Tax and E-Way Bill practice portals.**
+
+[![Live](https://img.shields.io/badge/Live-stepwaytrainings.com-0A9396?style=for-the-badge&logo=googlechrome&logoColor=white)](http://stepwaytrainings.com/)
+
+![Java](https://img.shields.io/badge/Java_25-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
+![WhatsApp](https://img.shields.io/badge/WhatsApp_Cloud_API-25D366?style=flat-square&logo=whatsapp&logoColor=white)
+
+</div>
 
 ---
 
-## Single Startup Command
+## 📖 Overview
 
-To run both the **Spring Boot backend** (port `8081`) and the **React frontend** (port `5176`) with a single command in your terminal:
+**Stepway Trainings** is the main portal of a professional-accountant training programme. Students register, upload payment proof, and get approved by an admin. After approval they sign in and launch the hands-on demo portals from one place.
 
-```bash
-./start.sh
+| Portal | Repository |
+|---|---|
+| 🏠 Stepway main portal (this repo) | `Stepway_trainings` |
+| 🧾 GST Demo Portal | [gst_demo_portal](https://github.com/lohith895/gst_demo_portal) · [live](http://169.58.11.139/) |
+| 💼 Income Tax Demo Portal | part of the Stepway suite |
+| 🚚 E-Way Bill Demo Portal | part of the Stepway suite |
+
+Each demo portal checks the student's session against this portal (`/verify-portal-access`, `/verify-session`) before giving access. All four sites run on a single VPS.
+
+---
+
+## ✨ Features
+
+**For students**
+- Public site with landing, courses, practice, job portal, reviews (Google Reviews) and success-story pages
+- Registration, then an *Under Review* screen until approved
+- Payment-proof upload and resubmission
+- Account details, profile editing and in-app notifications
+- **Portals** screen: one click into the GST, Income Tax and E-Way Bill demos
+
+**For admins**
+- Candidate approvals with portal-access on/off; approval emails sent automatically
+- Payment-proof review (approve / reject / request resubmission)
+- Verification workflow with automation start and IP history
+- Training and enrollment management
+- **Enquiry CRM**: enquiries from the public site, filters, remarks, CSV export, a follow-up scheduler and a state machine (`open → scheduled → due → closed`)
+- **WhatsApp alerts** to admins for new enquiries and follow-up reminders through the Meta Cloud API
+- SMTP settings screen with a test-mail button; no restart needed
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    V[Visitor / Student] --> FE[React 19 + Vite]
+    A[Admin] --> FE
+    FE -->|REST /api| BE[Spring Boot backend]
+    BE --> DB[(MongoDB<br/>stepway_trainings)]
+    BE -->|Approval & reset mails| SMTP[Gmail SMTP]
+    BE -->|Enquiry & follow-up alerts| WA[WhatsApp Cloud API]
+    GST[GST portal] -->|verify session| BE
+    ITR[Income Tax portal] -->|verify session| BE
+    EWB[E-Way Bill portal] -->|verify session| BE
 ```
 
-*(or using npm)*:
+### Main API groups
+
+| Base path | Responsibility |
+|---|---|
+| `/api/auth` | Register, login, logout, forgot / reset password, session verification |
+| `/api/profile` | Student profile read / update |
+| `/api/portals` | Demo-portal list and portal-access verification |
+| `/api/trainings` | Trainings and enrollments |
+| `/api/admin` | Candidates, approvals, toggle access, mail settings, test mail, enquiries, follow-ups, payment proofs |
+| `/api/admin/applications` | Verification applications, approval, resubmission, automation |
+| `/api/webhooks/whatsapp` | Meta webhook verification and status callbacks |
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Java 25 and Maven (wrapper included)
+- Node.js 20+
+- MongoDB on `localhost:27017`
+
+### Run everything with one command
+
 ```bash
-npm start
+cp .env.example .env   # then fill in the values below
+./start.sh             # or: npm start
 ```
 
-Pressing `Ctrl + C` in the terminal cleanly shuts down both services.
+| Service | URL |
+|---|---|
+| Backend | http://localhost:8081 |
+| Frontend | http://localhost:5176 |
+
+`Ctrl + C` stops both.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `SERVER_PORT`, `VITE_PORT`, `VITE_API_BASE_URL`, `APP_FRONTEND_URL` | Ports and URLs (defaults shown above) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Gmail sender and a 16-character **App Password** (normal passwords are rejected) |
+| `WA_API_VERSION`, `WA_PHONE_NUMBER_ID`, `WA_ACCESS_TOKEN` | WhatsApp Cloud API |
+| `WA_WEBHOOK_VERIFY_TOKEN`, `WA_APP_SECRET` | Optional webhook verification |
+| `ADMIN_WHATSAPP_NUMBERS` | Comma-separated E.164 numbers without `+` that receive alerts |
+| `WA_TEMPLATE_NEW_ENQUIRY`, `WA_TEMPLATE_FOLLOWUP` | Approved template names (5 body parameters each) |
+| `TZ` | `Asia/Kolkata` |
+
+> Mail settings saved in the admin UI take priority over `.env`. Real `.env` files are git-ignored.
 
 ---
 
-## Project Flow & Architecture
+## 📬 Enquiry Follow-Up State Machine
 
-1. **Login Screen**:
-   - Opens on [http://localhost:5176](http://localhost:5176).
-   - Authenticates against MongoDB collection `users` with BCrypt encryption.
-   - Pre-filled with demo credentials: `lohith@example.com` / `lohith123`.
-
-2. **Account Details Screen** (after Sign in):
-   - Dynamically loads student record from MongoDB collection `student_profiles`:
-     - **Name**: A. Lohith
-     - **Email**: lohith@example.com
-     - **Training ID**: ST-2026-014
-     - **Course**: Professional Accountant Training Course
-     - **Batch**: 2026
-     - **IP Address**: 192.168.1.24
-     - **Status**: Active
-   - Glassy and glossy cards with pastel green borders and rounded pills matching your design.
-   - Allows navigating between **Account Details**, **Edit Profile**, and **Portals**.
-
-3. **Backend Endpoints (`http://localhost:8081`)**:
-   - `POST /api/auth/login`: Authenticates student/admin against MongoDB.
-   - `GET /api/profile`: Retrieves student profile from MongoDB.
-   - `PUT /api/profile`: Updates profile and sends email alert via Spring Mail.
-   - `GET /api/portals`: Retrieves demo portals list from MongoDB.
-   - `POST /api/auth/forgot-password`: Generates reset code and dispatches via Spring Mail.
-   - `GET /api/admin/mail-status`: Shows SMTP configuration status (password never exposed).
-   - `POST /api/admin/mail-settings`: Saves SMTP sender credentials (stored in MongoDB `mail_settings`).
-   - `POST /api/admin/test-mail`: Sends a test email to verify SMTP delivery.
-   - `POST /api/admin/resend-approval-email`: Resends the acceptance email to an approved student.
-
----
-
-## Acceptance Email Setup (Required for students to receive approval mail)
-
-Acceptance emails are sent when an admin switches **Portal Access ON** for a student. Gmail SMTP **rejects normal account passwords**, so you need a Google **App Password**:
-
-1. Turn on **2-Step Verification** for the sender Google account: https://myaccount.google.com/security
-2. Create a 16-character **App Password**: https://myaccount.google.com/apppasswords
-3. Configure it using **one** of these options:
-   - **Admin UI (no restart needed):** Sign in as admin → **Candidate Approvals** → **Setup & Test** → enter sender Gmail + App Password → **Save Mail Settings** → **Send Test Email**.
-   - **`.env` file:** Copy `.env.example` to `.env` in the project root, set `MAIL_USERNAME` and `MAIL_PASSWORD`, then restart the backend.
-4. For students approved before mail was set up, click **Resend Mail** on their card.
-
-> Settings saved in the Admin UI take priority over `.env`. Real `.env` files are git-ignored.
-
----
-
-## Enquiry Capture, WhatsApp Alerts & Admin Follow-Up Workflow
-
-### Environment Variables
-Add these to `.env` (see `.env.example`):
-- `WA_API_VERSION=v21.0`
-- `WA_PHONE_NUMBER_ID=` — Meta WhatsApp Cloud API phone number ID
-- `WA_ACCESS_TOKEN=` — Permanent/system-user Bearer token (never logged)
-- `WA_WEBHOOK_VERIFY_TOKEN=` & `WA_APP_SECRET=` — Optional webhook verification (`GET/POST /api/webhooks/whatsapp`)
-- `ADMIN_WHATSAPP_NUMBERS=919010952291` — Comma-separated E.164 digits (no `+`)
-- `WA_TEMPLATE_NEW_ENQUIRY=stepway_new_enquiry` — Params: `name`, `mobile`, `email`, `batch`, `received time (IST)`
-- `WA_TEMPLATE_FOLLOWUP=stepway_followup_reminder` — Params: `name`, `mobile`, `slot label`, `date (21 Nov 2026)`, `batch`
-- `TZ=Asia/Kolkata`
-- `FOLLOWUP_TEST_OFFSET_MIN=` — Dev only: fires follow-up reminders N minutes after booking for today
-
-### Testing with Meta's Test Number
-1. Create a WhatsApp app in Meta Developers, select the sandbox test phone number, and add your admin mobile number to the allowed test recipients list.
-2. Create and approve templates `stepway_new_enquiry` and `stepway_followup_reminder` (language `en`, 5 body parameters each).
-3. Copy `WA_PHONE_NUMBER_ID` and `WA_ACCESS_TOKEN` into `.env` and restart the backend.
-
-### Cluster / PM2 Cron Safety
-`EnquiryScheduler` runs every minute in `Asia/Kolkata` and only executes when `NODE_APP_INSTANCE` is unset or `"0"`, preventing duplicate reminders in clustered deployments.
-
-### Follow-Up State Machine
-| Stage | Interest Dropdown | Date + Slot Controls | Transitions |
+| Stage | Interest dropdown | Date + slot | Transitions |
 |---|---|---|---|
-| `open` | Enabled | Enabled | `interested` / `not_interested` → `closed`; Schedule date + slot → `scheduled` |
-| `scheduled` | Locked (with unlock tooltip) | Shows booked slot + Reschedule / Cancel | Reschedule → `scheduled`; Cancel → `open`; Slot start arrives → `due` |
-| `due` | Unlocked | Unlocked | Set final status → `closed`; Schedule next date + slot → `scheduled` |
+| `open` | Enabled | Enabled | interested / not interested → `closed`; schedule → `scheduled` |
+| `scheduled` | Locked | Shows booked slot + Reschedule / Cancel | Reschedule → `scheduled`; Cancel → `open`; slot starts → `due` |
+| `due` | Unlocked | Unlocked | Final status → `closed`; schedule next → `scheduled` |
 | `closed` | Disabled | Disabled | Reopen → `open` |
+
+`EnquiryScheduler` runs every minute in `Asia/Kolkata`. It only fires when `NODE_APP_INSTANCE` is unset or `0`, so a clustered PM2 deployment doesn't send duplicate reminders.
+
+---
+
+## 📁 Project Structure
+
+```
+Stepway_trainings/
+├── backend/            # Spring Boot: controller, service, repository, model, dto, scheduler, config
+├── frontend/           # React 19 + Vite: pages, components, utils, config
+├── shared/             # Shared config (enquiry follow-up time slots)
+├── start.sh            # Starts backend + frontend together
+└── .env.example
+```
+
+---
+
+## 👨‍💻 Author
+
+**Appala Lohith Venkata Guptha**, Software Engineer
+[Portfolio](https://alohith-portfolio.vercel.app/) · [GitHub](https://github.com/lohith895)
