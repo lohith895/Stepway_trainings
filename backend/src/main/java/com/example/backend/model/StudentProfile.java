@@ -45,6 +45,8 @@ public class StudentProfile {
     private String aadhaarNo;
     private String maritalStatus;
     private String timeSlot;
+    private String batchType;
+    private String applicationNumber;
     private String studentSignature;
     private Boolean termsAccepted = false;
 
@@ -138,6 +140,8 @@ public class StudentProfile {
         private String aadhaarNo;
         private String maritalStatus;
         private String timeSlot;
+        private String batchType;
+        private String applicationNumber;
         private String studentSignature;
         private Boolean termsAccepted = false;
 
@@ -173,6 +177,8 @@ public class StudentProfile {
         public Builder aadhaarNo(String aadhaarNo) { this.aadhaarNo = aadhaarNo; return this; }
         public Builder maritalStatus(String maritalStatus) { this.maritalStatus = maritalStatus; return this; }
         public Builder timeSlot(String timeSlot) { this.timeSlot = timeSlot; return this; }
+        public Builder batchType(String batchType) { this.batchType = batchType; return this; }
+        public Builder applicationNumber(String applicationNumber) { this.applicationNumber = applicationNumber; return this; }
         public Builder studentSignature(String studentSignature) { this.studentSignature = studentSignature; return this; }
         public Builder termsAccepted(Boolean termsAccepted) { this.termsAccepted = termsAccepted; return this; }
 
@@ -191,6 +197,8 @@ public class StudentProfile {
             profile.setAadhaarNo(aadhaarNo);
             profile.setMaritalStatus(maritalStatus);
             profile.setTimeSlot(timeSlot);
+            profile.setBatchType(batchType);
+            profile.setApplicationNumber(applicationNumber);
             profile.setStudentSignature(studentSignature);
             profile.setTermsAccepted(termsAccepted);
             return profile;
@@ -316,6 +324,12 @@ public class StudentProfile {
 
     public String getTimeSlot() { return timeSlot; }
     public void setTimeSlot(String timeSlot) { this.timeSlot = timeSlot; }
+
+    public String getBatchType() { return batchType; }
+    public void setBatchType(String batchType) { this.batchType = batchType; }
+
+    public String getApplicationNumber() { return applicationNumber; }
+    public void setApplicationNumber(String applicationNumber) { this.applicationNumber = applicationNumber; }
 
     public String getStudentSignature() { return studentSignature; }
     public void setStudentSignature(String studentSignature) { this.studentSignature = studentSignature; }

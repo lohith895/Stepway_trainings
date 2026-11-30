@@ -569,6 +569,7 @@ public class AdminCandidateController {
         if (payload.containsKey("aadhaarNo")) user.setAadhaarNo(strOr(payload.get("aadhaarNo"), user.getAadhaarNo()));
         if (payload.containsKey("maritalStatus")) user.setMaritalStatus(strOr(payload.get("maritalStatus"), user.getMaritalStatus()));
         if (payload.containsKey("timeSlot")) user.setTimeSlot(strOr(payload.get("timeSlot"), user.getTimeSlot()));
+        if (payload.containsKey("batchType")) user.setBatchType(strOr(payload.get("batchType"), user.getBatchType()));
         if (payload.containsKey("formNo")) user.setFormNo(strOr(payload.get("formNo"), user.getFormNo()));
         if (payload.containsKey("registrationDate")) user.setRegistrationDate(strOr(payload.get("registrationDate"), user.getRegistrationDate()));
         if (payload.containsKey("studentSignature")) user.setStudentSignature(strOr(payload.get("studentSignature"), user.getStudentSignature()));
@@ -602,6 +603,7 @@ public class AdminCandidateController {
                 ? "Active"
                 : "Under Review");
         profile.setParentName(user.getParentName());
+        profile.setBatchType(user.getBatchType());
         profile.setParentPhone(user.getParentPhone());
         profile.setDob(user.getDob());
         profile.setNationality(user.getNationality());
@@ -676,6 +678,8 @@ public class AdminCandidateController {
         item.put("aadhaarNo", user.getAadhaarNo());
         item.put("maritalStatus", user.getMaritalStatus());
         item.put("timeSlot", user.getTimeSlot());
+        item.put("batchType", user.getBatchType());
+        item.put("applicationNumber", user.getApplicationNumber());
         item.put("studentSignature", user.getStudentSignature());
         item.put("termsAccepted", Boolean.TRUE.equals(user.getTermsAccepted()));
 
@@ -699,6 +703,8 @@ public class AdminCandidateController {
             if (item.get("aadhaarNo") == null) item.put("aadhaarNo", profile.getAadhaarNo());
             if (item.get("maritalStatus") == null) item.put("maritalStatus", profile.getMaritalStatus());
             if (item.get("timeSlot") == null) item.put("timeSlot", profile.getTimeSlot());
+            if (item.get("batchType") == null) item.put("batchType", profile.getBatchType());
+            if (item.get("applicationNumber") == null) item.put("applicationNumber", profile.getApplicationNumber());
             if (item.get("studentSignature") == null) item.put("studentSignature", profile.getStudentSignature());
         });
 

@@ -68,6 +68,7 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
     password: '',
     confirmPassword: '',
     ipAddress: '',
+    batchType: 'Online',
     // Declaration & Student Signature
     studentSignature: '',
     termsAccepted: false
@@ -265,6 +266,7 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
         city: formData.city.trim(),
         state: formData.state.trim(),
         ipAddress: formData.ipAddress.trim(),
+        batchType: formData.batchType,
         password: formData.password,
         confirmPassword: formData.confirmPassword,
         studentSignature: formData.studentSignature.trim(),
@@ -276,6 +278,7 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
           onRegistrationSubmitted({
             ...formData,
             trainingId: response.data.trainingId || 'ST-2026-NEW',
+            applicationNumber: response.data.applicationNumber || '',
             message: response.data.message || 'Your admission form has been submitted and is under review. Please contact admin for approval.'
           });
         }
@@ -803,6 +806,36 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
                       {ipFetchError}
                     </span>
                   )}
+                </div>
+
+                {/* Batch Type */}
+                <div className="reg-field-group reg-full-col">
+                  <label className="reg-field-label">Batch Type *</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    {['Online', 'Offline'].map((mode) => {
+                      const active = formData.batchType === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => handleChange('batchType', mode)}
+                          style={{
+                            height: '48px',
+                            borderRadius: '9px',
+                            border: active ? '2px solid var(--stepway-green-accent, #7A9A1E)' : '1.5px solid var(--stepway-border, #d1d5db)',
+                            background: active ? 'rgba(124, 176, 42, 0.1)' : '#ffffff',
+                            color: active ? '#365314' : '#374151',
+                            fontWeight: 700,
+                            fontSize: '0.95rem',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          {mode}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

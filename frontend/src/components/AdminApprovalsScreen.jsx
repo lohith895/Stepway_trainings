@@ -33,6 +33,7 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
   const [drafts, setDrafts] = useState({});
   const [cardWarnings, setCardWarnings] = useState({});
   const [filterTab, setFilterTab] = useState('ALL'); // 'ALL' | 'PENDING' | 'ON' | 'OFF'
+  const [batchTypeFilter, setBatchTypeFilter] = useState('ALL'); // 'ALL' | 'Online' | 'Offline'
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionFeedback, setActionFeedback] = useState(null);
@@ -391,6 +392,9 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
     if (filterTab === 'PENDING' && item.status !== 'PENDING_APPROVAL') return false;
     if (filterTab === 'ON' && !item.portalAccessEnabled) return false;
     if (filterTab === 'OFF' && item.portalAccessEnabled) return false;
+    if (batchTypeFilter !== 'ALL' && (item.batchType || 'Online').toLowerCase() !== batchTypeFilter.toLowerCase()) {
+      return false;
+    }
 
     const q = searchTerm.trim().toLowerCase();
     if (!q) return true;
@@ -398,7 +402,8 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
       (item.name || '').toLowerCase().includes(q) ||
       (item.email || '').toLowerCase().includes(q) ||
       (item.phone || '').toLowerCase().includes(q) ||
-      (item.trainingId || '').toLowerCase().includes(q)
+      (item.trainingId || '').toLowerCase().includes(q) ||
+      (item.applicationNumber || '').toLowerCase().includes(q)
     );
   });
 
@@ -708,6 +713,28 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
               >
                 Access OFF ({counts.accessOff})
               </button>
+              <span style={{ width: '1px', height: '22px', background: '#e2e8f0', margin: '0 4px' }} />
+              <button
+                type="button"
+                className={`filter-pill-btn ${batchTypeFilter === 'ALL' ? 'active' : ''}`}
+                onClick={() => setBatchTypeFilter('ALL')}
+              >
+                All Batches
+              </button>
+              <button
+                type="button"
+                className={`filter-pill-btn ${batchTypeFilter === 'Online' ? 'active' : ''}`}
+                onClick={() => setBatchTypeFilter('Online')}
+              >
+                Online
+              </button>
+              <button
+                type="button"
+                className={`filter-pill-btn ${batchTypeFilter === 'Offline' ? 'active' : ''}`}
+                onClick={() => setBatchTypeFilter('Offline')}
+              >
+                Offline
+              </button>
             </div>
 
             <div className="admin-search-actions">
@@ -775,6 +802,11 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                           <Edit3 size={14} className="student-name-edit-icon" />
                         </button>
                         <span className="student-training-id">{item.trainingId || 'ST-PENDING'}</span>
+                        {item.applicationNumber && (
+                          <span className="student-training-id" style={{ background: '#ecfdf5', color: '#065f46', borderColor: '#a7f3d0' }}>
+                            App: {item.applicationNumber}
+                          </span>
+                        )}
                       </div>
                       <div className="approval-card-actions-top" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         {renderStatusBadge(item)}
@@ -848,7 +880,7 @@ export default function AdminApprovalsScreen({ profile, onNavigate, onLogout }) 
                       <div className="meta-item">
                         <GraduationCap size={15} style={{ color: 'var(--green, #7A9A1E)' }} />
                         <span className="meta-val font-bold" style={{ color: 'var(--green, #7A9A1E)' }}>
-                          Course Type: {item.courseType || 'Not Assigned (Select below)'}
+                          Course Type: {item.courseType || 'Not Assigned (Select below)'} • Batch: {item.batchType || 'Online'}
                         </span>
                       </div>
                       <div className="meta-item">

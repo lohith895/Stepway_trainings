@@ -11,6 +11,7 @@ public class LoginResponse {
     private String role;
     private String status;
     private String trainingId;
+    private String applicationNumber;
     private String courseType;
     private List<String> accessiblePortals;
     private String ipAddress;
@@ -64,6 +65,7 @@ public class LoginResponse {
         private String role;
         private String status;
         private String trainingId;
+        private String applicationNumber;
         private String courseType;
         private List<String> accessiblePortals;
         private String ipAddress;
@@ -78,6 +80,7 @@ public class LoginResponse {
         public Builder role(String role) { this.role = role; return this; }
         public Builder status(String status) { this.status = status; return this; }
         public Builder trainingId(String trainingId) { this.trainingId = trainingId; return this; }
+        public Builder applicationNumber(String applicationNumber) { this.applicationNumber = applicationNumber; return this; }
         public Builder courseType(String courseType) { this.courseType = courseType; return this; }
         public Builder accessiblePortals(List<String> accessiblePortals) { this.accessiblePortals = accessiblePortals; return this; }
         public Builder ipAddress(String ipAddress) { this.ipAddress = ipAddress; return this; }
@@ -85,7 +88,9 @@ public class LoginResponse {
         public Builder paymentVerified(Boolean paymentVerified) { this.paymentVerified = paymentVerified; return this; }
 
         public LoginResponse build() {
-            return new LoginResponse(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, ipAddress, portalAccessEnabled, paymentVerified);
+            LoginResponse resp = new LoginResponse(success, message, token, name, email, role, status, trainingId, courseType, accessiblePortals, ipAddress, portalAccessEnabled, paymentVerified);
+            resp.setApplicationNumber(applicationNumber);
+            return resp;
         }
     }
 
@@ -112,6 +117,9 @@ public class LoginResponse {
 
     public String getTrainingId() { return trainingId; }
     public void setTrainingId(String trainingId) { this.trainingId = trainingId; }
+
+    public String getApplicationNumber() { return applicationNumber; }
+    public void setApplicationNumber(String applicationNumber) { this.applicationNumber = applicationNumber; }
 
     public String getCourseType() { return courseType; }
     public void setCourseType(String courseType) { this.courseType = courseType; }

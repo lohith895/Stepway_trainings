@@ -168,6 +168,7 @@ public class AuthenticationController {
                 .role(user.getRole())
                 .status(effectiveStatus)
                 .trainingId(trainingId)
+                .applicationNumber(user.getApplicationNumber())
                 .courseType(courseType)
                 .accessiblePortals(accessiblePortals)
                 .ipAddress(user.getIpAddress())
@@ -249,6 +250,8 @@ public class AuthenticationController {
         List<String> accessiblePortals = List.of();
 
         long profileCount = profileRepository.count();
+        long nextSeq = Math.max(profileCount, userRepository.count()) + 1;
+        String applicationNumber = String.format("SW-APP-%d-%04d", java.time.LocalDate.now().getYear(), nextSeq);
         String formNo = !isEmpty(request.getFormNo())
                 ? request.getFormNo().trim()
                 : "STEP-2.0";
@@ -287,6 +290,8 @@ public class AuthenticationController {
                 .aadhaarNo(strOr(request.getAadhaarNo(), ""))
                 .maritalStatus(strOr(request.getMaritalStatus(), "Single"))
                 .timeSlot(strOr(request.getTimeSlot(), ""))
+                .batchType(strOr(request.getBatchType(), "Online"))
+                .applicationNumber(applicationNumber)
                 .studentSignature(strOr(request.getStudentSignature(), ""))
                 .termsAccepted(Boolean.TRUE.equals(request.getTermsAccepted()))
                 .build();
@@ -330,6 +335,8 @@ public class AuthenticationController {
                 .aadhaarNo(strOr(request.getAadhaarNo(), ""))
                 .maritalStatus(strOr(request.getMaritalStatus(), "Single"))
                 .timeSlot(strOr(request.getTimeSlot(), ""))
+                .batchType(strOr(request.getBatchType(), "Online"))
+                .applicationNumber(applicationNumber)
                 .studentSignature(strOr(request.getStudentSignature(), ""))
                 .termsAccepted(Boolean.TRUE.equals(request.getTermsAccepted()))
                 .build();
@@ -350,6 +357,7 @@ public class AuthenticationController {
                 .name(newUser.getName())
                 .email(newUser.getEmail())
                 .trainingId(trainingId)
+                .applicationNumber(applicationNumber)
                 .courseType(courseType)
                 .accessiblePortals(accessiblePortals)
                 .build());

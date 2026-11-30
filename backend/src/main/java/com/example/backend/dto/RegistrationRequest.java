@@ -25,6 +25,7 @@ public class RegistrationRequest {
     private String aadhaarNo;
     private String maritalStatus;
     private String timeSlot;
+    private String batchType;
     private String studentSignature;
     private Boolean termsAccepted = false;
 
@@ -112,6 +113,9 @@ public class RegistrationRequest {
 
     public String getTimeSlot() { return timeSlot; }
     public void setTimeSlot(String timeSlot) { this.timeSlot = timeSlot; }
+
+    public String getBatchType() { return batchType; }
+    public void setBatchType(String batchType) { this.batchType = batchType; }
 
     public String getStudentSignature() { return studentSignature; }
     public void setStudentSignature(String studentSignature) { this.studentSignature = studentSignature; }

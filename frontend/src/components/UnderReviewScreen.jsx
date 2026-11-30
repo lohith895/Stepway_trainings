@@ -18,6 +18,7 @@ export default function UnderReviewScreen({ registrationDetails, onNavigateToLog
   const email = registrationDetails?.email || 'test@example.com';
   const name = registrationDetails?.name || 'Applicant';
   const trainingId = registrationDetails?.trainingId || 'ST-2026-NEW';
+  const applicationNumber = registrationDetails?.applicationNumber || '';
   const phone = registrationDetails?.phone || 'N/A';
   const city = registrationDetails?.city || 'N/A';
   const state = registrationDetails?.state || 'N/A';
@@ -95,6 +96,12 @@ export default function UnderReviewScreen({ registrationDetails, onNavigateToLog
                 <span className="summary-label">Full Name:</span>
                 <span className="summary-value font-bold">{name}</span>
               </div>
+              {applicationNumber && (
+                <div className="summary-row">
+                  <span className="summary-label">Application Number:</span>
+                  <span className="summary-value mono-font font-bold" style={{ color: 'var(--green, #7A9A1E)' }}>{applicationNumber}</span>
+                </div>
+              )}
               <div className="summary-row">
                 <span className="summary-label">Training ID:</span>
                 <span className="summary-value mono-font">{trainingId}</span>
