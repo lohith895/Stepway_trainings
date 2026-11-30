@@ -1970,6 +1970,7 @@ WELCOME SCREEN STYLING
   flex-direction: column;
   gap: 0.35rem;
   text-align: left;
+  min-width: 0;
 }
 
 .reg-field-label {
@@ -1983,6 +1984,8 @@ WELCOME SCREEN STYLING
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   height: 48px;
   background: #ffffff;
   border: 1.5px solid var(--stepway-border);
@@ -2008,6 +2011,7 @@ WELCOME SCREEN STYLING
   outline: none !important;
   background: transparent !important;
   flex: 1;
+  min-width: 0;
   font-size: 0.95rem;
   color: #111827;
   font-family: inherit;

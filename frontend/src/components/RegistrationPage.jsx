@@ -630,7 +630,7 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
 
               <div className="reg-fields-grid">
                 {/* Present Address - spans 2 cols */}
-                <div className="reg-field-group" style={{ gridColumn: 'span 2' }}>
+                <div className="reg-field-group reg-full-col">
                   <label className="reg-field-label">Present Address *</label>
                   <div className="reg-input-wrapper">
                     <MapPin className="reg-input-icon" size={19} />
@@ -764,7 +764,7 @@ export default function RegistrationPage({ onNavigateToLogin, onRegistrationSubm
                 </div>
 
                 {/* Auto-detected Network IP */}
-                <div className="reg-field-group" style={{ gridColumn: 'span 2' }}>
+                <div className="reg-field-group reg-full-col">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <label className="reg-field-label">Authorized Network IP Address *</label>
                     <button
